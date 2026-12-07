@@ -1,0 +1,2026 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>kadroon - البحيره</title>
+  <meta name="description" content="kadroon - البحيره | نظام متكامل لإدارة ملفات حالات قادرون باختلاف بمحافظة البحيرة - الفروع الأربعة والإدارة المركزية والمواعيد والموظفين والمناسبات والتقارير وسجل الحفظ والمزامنة السحابية" />
+  <meta property="og:title" content="kadroon - البحيره" />
+  <meta property="og:description" content="kadroon - البحيره | نظام متكامل لإدارة ملفات حالات قادرون باختلاف بمحافظة البحيرة - الفروع الأربعة والإدارة المركزية والمواعيد والموظفين والمناسبات والتقارير وسجل الحفظ والمزامنة السحابية" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="/styles/main.css" />
+</head>
+<body>
+
+  <!-- شريط علوي رشيق للموبايل والتابلت والديسكتوب -->
+  <div class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="topbar-start">
+        <button class="small dark mobile-menu-btn" type="button" onclick="toggleBranchDrawer(true)" aria-label="فتح القائمة الجانبية">☰ القائمة والفروع</button>
+        <button class="desktop-sidebar-toggle-btn" id="desktopSidebarToggleBtn" type="button" onclick="toggleDesktopSidebarCollapse()" aria-label="طي أو توسيع القائمة الجانبية" title="طي أو توسيع القائمة الجانبية">☰ القائمة</button>
+        <button class="edition-badge" id="activeEditionLabel" type="button" onclick="showMainTab('sec-generator')" title="النطاق النشط للنظام">🏛️ الإدارة المركزية</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <button type="button" class="topbar-quota-pill" id="topbarQuotaBadge" onclick="openCloudModal()" title="مراقبة استهلاك الخطة المجانية (Firebase Spark)">📊 حصة السحابة 0%</button>
+        <button type="button" class="theme-toggle-btn" onclick="openCloudMaintenanceModal()" title="صيانة السحابة وتنظيف البيانات غير الأساسية">🛠️ صيانة السحابة</button>
+        <button type="button" class="theme-toggle-btn" onclick="toggleQuickDarkMode()" title="تبديل الوضع الليلي/النهاري">🌓 المظهر</button>
+        <div class="cloud-pill" id="cloudStatusBadge" onclick="openCloudModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCloudModal();}" role="button" tabindex="0" title="إعدادات السحابة والمزامنة">
+          <span class="dot syncing" id="cloudDot"></span>
+          <span id="cloudStatusText">جاري التهيئة...</span>
+          <span id="pendingSyncCount">(0 معلق)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- خلفية القائمة الجانبية على الموبايل والتابلت -->
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleBranchDrawer(false)"></div>
+
+  <!-- الهيكل العام: القائمة الجانبية + مساحة المحتوى -->
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar-drawer" id="branchDrawer" aria-label="القائمة الجانبية والفروع والإدارة المركزية">
+      <div class="drawer-head">
+        <h2>🧭 التنقل والفروع</h2>
+        <button class="small gray" type="button" onclick="toggleDesktopSidebarCollapse()" title="طي القائمة الجانبية" style="flex:0 0 auto;min-height:32px;padding:4px 9px;font-size:12px">⇄ طي</button>
+        <button class="small red mobile-close-btn" type="button" onclick="toggleBranchDrawer(false)" aria-label="إغلاق القائمة">✕</button>
+      </div>
+
+      <div class="sidebar-group-title">الأقسام الرئيسية</div>
+      <nav class="sidebar-nav" aria-label="أقسام النظام">
+        <button type="button" class="sidebar-nav-btn active" data-sec="sec-case" onclick="toggleBranchDrawer(false);showMainTab('sec-case')"><span>📁 ملفات الحالات</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-today" onclick="toggleBranchDrawer(false);showMainTab('sec-today')"><span>📅 جلسات اليوم والتنبيهات</span><span id="navTodayAlertBadge" class="nav-badge-count"></span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-central" onclick="toggleBranchDrawer(false);showMainTab('sec-central')"><span>🏛️ الإدارة المركزية</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-events" onclick="toggleBranchDrawer(false);showMainTab('sec-events')"><span>🎉 المناسبات والتوزيع</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-schedules" onclick="toggleBranchDrawer(false);showMainTab('sec-schedules')"><span>🗓️ جداول المواعيد</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-staff" onclick="toggleBranchDrawer(false);showMainTab('sec-staff')"><span>👥 موظفو المركز</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-reports" onclick="toggleBranchDrawer(false);showMainTab('sec-reports')"><span>📊 التقارير الدورية والشاملة</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-archive" onclick="toggleBranchDrawer(false);showMainTab('sec-archive')"><span>🗂️ سجل الحفظ والأرشيف</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-generator" onclick="toggleBranchDrawer(false);showMainTab('sec-generator')"><span>🏭 مركز توليد النسخ</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-developer" onclick="toggleBranchDrawer(false);showMainTab('sec-developer')"><span>🛠️ نسخة المطور</span></button>
+        <button type="button" class="sidebar-nav-btn" data-sec="sec-export" onclick="toggleBranchDrawer(false);showMainTab('sec-export')"><span>⚙️ الإعدادات والتصدير والسحابة</span></button>
+      </nav>
+
+      <hr class="divider" />
+      <div class="sidebar-group-title">🏢 الفروع</div>
+      <p class="drawer-sub">اختر فرعاً لعرض تبويباته التفصيلية (نظرة عامة، الحالات، المواعيد، الموظفون، المناسبات، التقارير)</p>
+      <div id="sidebarBranchesList"></div>
+
+      <hr class="divider" />
+      <div class="drawer-actions">
+        <button class="green" type="button" onclick="toggleBranchDrawer(false);showMainTab('sec-case');clearCaseForm(true)">➕ إضافة حالة جديدة</button>
+        <button class="blue" type="button" onclick="toggleBranchDrawer(false);openBranchModal()">🪟 نافذة تفاصيل الفرع</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="container">
+        <header class="hero-banner">
+          <div class="hero-top-row">
+            <div class="hero-title-group">
+              <h1>kadroon - البحيره</h1>
+              <button type="button" id="heroBranchScopeBadge" class="hero-scope-badge" onclick="showMainTab('sec-central')" title="النطاق النشط - اضغط لعرض الإدارة المركزية">🏛️ الإدارة المركزية</button>
+            </div>
+            <div class="row-btns header-actions">
+              <button class="small green" type="button" onclick="exportAllExcel()">📦 إكسل كامل</button>
+              <button class="small blue" type="button" onclick="exportAllWord()">📄 وورد</button>
+              <button class="small orange" type="button" onclick="exportAllJSON()">💾 JSON</button>
+              <button class="small dark" type="button" onclick="syncNowCloud(true)">☁️ مزامنة</button>
+            </div>
+          </div>
+          <div class="hero-meta-strip">
+            <span id="autoSaveLabel" class="autosave-note">● حفظ تلقائي — آخر حفظ: <span id="lastSaved">الآن</span></span>
+            <span id="lastSaveStatusBanner" class="save-banner">💾 ذاكرة الجهاز المحلية (LocalStorage)</span>
+          </div>
+        </header>
+
+        <!-- بحث سريع شامل للوصول لأي حالة أو موظف أو موعد أو مناسبة أو فرع بضغطة واحدة -->
+        <div class="quick-search-wrap">
+          <input id="globalQuickSearch" type="search" placeholder="🔎 بحث سريع في كل النظام (اسم حالة / كود / رقم قومي / أخصائي / موعد / مناسبة / فرع)..." oninput="runGlobalQuickSearch(this.value)" onfocus="runGlobalQuickSearch(this.value)" autocomplete="off" />
+          <div id="globalQuickSearchResults" class="quick-search-results"></div>
+        </div>
+
+        <!-- تبويب الفرع النشط عند اختيار فرع من القائمة الجانبية -->
+        <section id="sec-branch" style="display:none">
+          <div class="card teal">
+            <div class="section-head-row">
+              <h2 id="branchPageTitle">🏢 فرع: —</h2>
+              <div class="row-btns compact-row">
+                <button class="small blue" type="button" onclick="openBranchModal()">🪟 نافذة تفاصيل الفرع</button>
+                <button class="small purple" type="button" onclick="showMainTab('sec-central')">🏛️ الإدارة المركزية</button>
+                <button class="small gray" type="button" onclick="showMainTab('sec-case')">↩️ ملفات الحالات</button>
+              </div>
+            </div>
+            <div class="tabs-inner">
+              <button type="button" onclick="showBranchSubTab('bt-overview')" id="btn-bt-overview" class="active">📊 نظرة عامة</button>
+              <button type="button" onclick="showBranchSubTab('bt-cases')" id="btn-bt-cases">📁 حالات الفرع</button>
+              <button type="button" onclick="showBranchSubTab('bt-schedules')" id="btn-bt-schedules">📅 مواعيد الفرع</button>
+              <button type="button" onclick="showBranchSubTab('bt-staff')" id="btn-bt-staff">👥 موظفو الفرع</button>
+              <button type="button" onclick="showBranchSubTab('bt-events')" id="btn-bt-events">🎉 مناسبات الفرع</button>
+              <button type="button" onclick="showBranchSubTab('bt-reports')" id="btn-bt-reports">📄 تقارير الفرع</button>
+            </div>
+            <div id="branchSubTabContent"></div>
+          </div>
+        </section>
+
+        <!-- لوحة الإحصائيات العامة -->
+        <section class="card">
+          <h2>📊 لوحة المتابعة الشاملة</h2>
+          <div class="stat tabular-nums">
+            <button type="button" class="stat-btn" onclick="openStatModal('total')"><b id="stTotal">0</b>إجمالي الحالات</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('active')"><b id="stActive">0</b>نشطة 🟢</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('wait')"><b id="stWait">0</b>انتظار 🟡</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('cut')"><b id="stCut">0</b>منقطع 🔴</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('done')"><b id="stDone">0</b>أنهى برامجه ✅</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('schedules')"><b id="stSchedules">0</b>موعد مجدول 📅</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('staff')"><b id="stStaff">0</b>موظف بالمركز 👥</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('events')"><b id="stEvents">0</b>مناسبة 🎉</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('gifts')"><b id="stGift">0</b>هدية 🎁</button>
+            <button type="button" class="stat-btn" onclick="openStatModal('meals')"><b id="stMeal">0</b>وجبة 🍱</button>
+          </div>
+        </section>
+
+        <!-- ===== قسم جلسات وحالات اليوم + التنبيهات + تعليمات الإدارة المركزية ===== -->
+        <section id="sec-today" style="display:none">
+          <div class="card teal">
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="st-sessions" onclick="showSectionSubTab('sec-today','st-sessions')" class="active">📅 جلسات ومتابعات اليوم</button>
+              <button type="button" data-subtab="st-alerts" onclick="showSectionSubTab('sec-today','st-alerts')">⚠️ تنبيهات استكمال البيانات الناقصة</button>
+              <button type="button" data-subtab="st-directives" onclick="showSectionSubTab('sec-today','st-directives')">📢 تعليمات الإدارة المركزية</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="st-sessions" data-active="true">
+            <div class="card teal">
+              <div class="section-head-row">
+                <h2>📅 جلسات ومواعيد اليوم (<span id="todayDateLabel">—</span>) — <span id="todaySessionsCountBadge">0</span></h2>
+                <button class="small green" type="button" onclick="showMainTab('sec-schedules');showSectionSubTab('sec-schedules','ssch-form')">➕ إضافة موعد لليوم</button>
+              </div>
+              <p class="muted-text">تحكم فوري في حالات وجلسات اليوم بأزرار مباشرة: (تم / غائب / منقطع / تحويله انتظار) مع تحديث تلقائي لحالة الملف والإحصائيات.</p>
+              <div id="todaySessionsList"></div>
+              <h3>🔄 متابعات الحالات المجدولة لليوم</h3>
+              <div id="todayFollowCasesList"></div>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="st-alerts" data-active="false">
+            <div class="card orange">
+              <div class="section-head-row">
+                <h2>⚠️ تنبيهات استكمال البيانات الناقصة (<span id="incompleteAlertsCount">0</span>)</h2>
+                <button class="small gray" type="button" onclick="showMainTab('sec-export');showSectionSubTab('sec-export','sexp-system')">⚙️ إعدادات التنبيهات</button>
+              </div>
+              <p class="muted-text">فحص ذكي للسجلات الفعلية فقط لإظهار الحقول الناقصة والانتقال المباشر لاستكمالها يدوياً.</p>
+              <div id="incompleteAlertsList"></div>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="st-directives" data-active="false">
+            <div class="card purple">
+              <h2>📢 تنبيهات وتعليمات الإدارة المركزية</h2>
+              <div id="directivesList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب 1: ملف الحالة ===== -->
+        <section id="sec-case">
+          <div class="card blue">
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="sc-form" onclick="showSectionSubTab('sec-case','sc-form')" class="active">➕ إضافة / تعديل حالة</button>
+              <button type="button" data-subtab="sc-list" onclick="showSectionSubTab('sec-case','sc-list')">📋 سجل الحالات والبحث والفلترة</button>
+              <button type="button" data-subtab="sc-appointments" onclick="showSectionSubTab('sec-case','sc-appointments')">🗓️ مواعيد الحالة</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sc-form" data-active="true">
+          <div class="card blue">
+            <div class="section-head-row">
+              <h2 id="caseFormTitle">➕ إضافة حالة جديدة</h2>
+              <button class="small gray" type="button" onclick="clearCaseForm(true)">🔄 حالة جديدة</button>
+            </div>
+            <div class="tabs-inner">
+              <button type="button" onclick="showCaseTab('ct-data')" id="btn-ct-data" class="active">📝 بيانات</button>
+              <button type="button" onclick="showCaseTab('ct-diag')" id="btn-ct-diag">🩺 تشخيص</button>
+              <button type="button" onclick="showCaseTab('ct-follow')" id="btn-ct-follow">📈 المتابعة والهدية أو الواجبة</button>
+              <button type="button" onclick="showCaseTab('ct-custom')" id="btn-ct-custom">⚙️ حقول مخصصة</button>
+            </div>
+
+            <div id="ct-data">
+              <div class="grid">
+                <div>
+                  <label for="caseCode">كود الحالة (تلقائي)</label>
+                  <input id="caseCode" readonly class="code-input" />
+                </div>
+                <div>
+                  <label for="fNational">الرقم القومي للطفل (14 رقم) - تحليل تلقائي</label>
+                  <input id="fNational" placeholder="مثال: 31501011812345" maxlength="14" inputmode="numeric" oninput="parseNational()" />
+                </div>
+              </div>
+              <p id="nationalParsed" class="info-box">اكتب الرقم القومي وهيتحلل هنا تلقائياً: تاريخ الميلاد + النوع + السن + المحافظة</p>
+
+              <div class="grid">
+                <div>
+                  <label for="fName">اسم الطفل بالكامل *</label>
+                  <input id="fName" placeholder="الاسم رباعي" />
+                </div>
+                <div>
+                  <label for="fBirth">تاريخ الميلاد *</label>
+                  <input id="fBirth" type="date" onchange="calcAgeFromBirth()" />
+                </div>
+              </div>
+
+              <div class="grid">
+                <div>
+                  <label for="fGender">النوع</label>
+                  <select id="fGender">
+                    <option value="غير محدد">غير محدد</option>
+                    <option value="ذكر">ذكر</option>
+                    <option value="أنثى">أنثى</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="fAge">السن - يُحسب تلقائياً</label>
+                  <input id="fAge" readonly placeholder="يُحسب من تاريخ الميلاد أو الرقم القومي" class="readonly-input" />
+                </div>
+              </div>
+
+              <div class="grid">
+                <div>
+                  <label for="fGuardian">اسم ولي الأمر *</label>
+                  <input id="fGuardian" placeholder="اسم الأب / الأم / ولي الأمر" />
+                </div>
+                <div>
+                  <label for="fAddress">العنوان</label>
+                  <input id="fAddress" placeholder="القرية - المركز - المحافظة" />
+                </div>
+              </div>
+
+              <div class="grid">
+                <div>
+                  <label for="fPhone">رقم الهاتف / الواتساب *</label>
+                  <input id="fPhone" placeholder="01xxxxxxxxx" maxlength="11" inputmode="tel" />
+                </div>
+                <div>
+                  <label for="fPhone2">رقم هاتف إضافي - اختياري</label>
+                  <input id="fPhone2" placeholder="01xxxxxxxxx" maxlength="11" inputmode="tel" />
+                </div>
+              </div>
+
+              <div class="grid">
+                <div>
+                  <label for="fBranch">الفرع / المركز</label>
+                  <select id="fBranch" onchange="renderSpecialtyBoxesAndAssignments(getCaseAssignmentsFromUI())">
+                    <option value="الابعاديه">الابعاديه</option>
+                    <option value="ايتاى البارود">ايتاى البارود</option>
+                    <option value="بريم">بريم</option>
+                    <option value="رشيد">رشيد</option>
+                    <option value="الإدارة المركزية">الإدارة المركزية</option>
+                    <option value="أخرى">أخرى</option>
+                  </select>
+                  <div class="quick-chips">
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fBranch','الابعاديه')">🏢 الابعاديه</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fBranch','ايتاى البارود')">🏢 ايتاى البارود</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fBranch','بريم')">🏢 بريم</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fBranch','رشيد')">🏢 رشيد</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fBranch','الإدارة المركزية')">🏛️ المركزية</button>
+                  </div>
+                </div>
+                <div>
+                  <label for="fStatus">طبيعة الحالة *</label>
+                  <select id="fStatus" onchange="updateStatusNote()">
+                    <option value="نشطة">🟢 نشطة</option>
+                    <option value="انتظار">🟡 انتظار</option>
+                    <option value="منقطع">🔴 منقطع</option>
+                    <option value="انهى برامجه">✅ أنهى برامجه</option>
+                  </select>
+                  <p id="statusNote" class="status-note">نشطة: بيحضر بانتظام وبيكمل برنامجه</p>
+                </div>
+              </div>
+
+              <label for="fReason">سبب الزيارة / الملاحظات المبدئية</label>
+              <textarea id="fReason" rows="2" placeholder="اكتب سبب الزيارة..."></textarea>
+              <div class="quick-chips">
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fReason','طلب كشف وتقييم أولي بالمركز')">⌨️ كشف وتقييم أولي</button>
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fReason','التحاق بجلسات التخاطب وتنمية المهارات')">⌨️ تخاطب ومهارات</button>
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fReason','متابعة دورية واستكمال البرنامج التأهيلي')">⌨️ متابعة دورية</button>
+              </div>
+            </div>
+
+            <div id="ct-diag" style="display:none">
+              <div class="grid">
+                <div>
+                  <label for="fDiag">التشخيص / نوع الحالة *</label>
+                  <select id="fDiag">
+                    <option>اضطراب طيف التوحد</option>
+                    <option>إعاقة ذهنية</option>
+                    <option>إعاقة حركية</option>
+                    <option>إعاقة سمعية</option>
+                    <option>إعاقة بصرية</option>
+                    <option>صعوبات تعلم</option>
+                    <option>تأخر لغوي</option>
+                    <option>فرط حركة وتشتت</option>
+                    <option>متلازمة داون</option>
+                    <option>أخرى</option>
+                  </select>
+                  <div class="quick-chips">
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fDiag','اضطراب طيف التوحد')">🩺 طيف توحد</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fDiag','تأخر لغوي')">🗣️ تأخر لغوي</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fDiag','صعوبات تعلم')">📚 صعوبات تعلم</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fDiag','فرط حركة وتشتت')">⚡ فرط حركة</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fDiag','متلازمة داون')">💛 متلازمة داون</button>
+                    <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('fDiag','إعاقة حركية')">♿ إعاقة حركية</button>
+                  </div>
+                </div>
+                <div>
+                  <label for="fPathwayStage">مسار الحالة الحالي بالمركز</label>
+                  <select id="fPathwayStage">
+                    <option value="حجز كشف وتقيم">1. حجز كشف وتقيم</option>
+                    <option value="تم الكشف والتقييم">2. تم الكشف والتقييم</option>
+                    <option value="موزع على التخصصات">3. موزع على التخصصات</option>
+                    <option value="أنهى البرنامج">4. أنهى البرنامج</option>
+                  </select>
+                  <div class="quick-chips">
+                    <button type="button" class="quick-chip-btn" onclick="setPathwayStageShortcut('حجز كشف وتقيم')">1️⃣ حجز كشف وتقيم</button>
+                    <button type="button" class="quick-chip-btn" onclick="setPathwayStageShortcut('تم الكشف والتقييم')">2️⃣ تم الكشف والتقييم</button>
+                    <button type="button" class="quick-chip-btn" onclick="setPathwayStageShortcut('موزع على التخصصات')">3️⃣ موزع على التخصصات</button>
+                    <button type="button" class="quick-chip-btn" onclick="setPathwayStageShortcut('أنهى البرنامج')">4️⃣ أنهى البرنامج</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid">
+                <div>
+                  <label for="fReferral">محوّل من طبيب؟ (اختياري)</label>
+                  <select id="fReferral">
+                    <option>حضور مباشر دون طبيب محوّل</option>
+                    <option>محوّل من طبيب أطفال</option>
+                    <option>محوّل من طبيب مخ وأعصاب</option>
+                    <option>محوّل من طبيب نفسي</option>
+                    <option>محوّل من مدرسة</option>
+                    <option>محوّل من جهة أخرى</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="fDoctor">اسم الطبيب المحوّل - لو موجود</label>
+                  <input id="fDoctor" placeholder="اسم الطبيب..." />
+                </div>
+              </div>
+
+              <label>الخدمات المطلوبة</label>
+              <div class="checkbox-row" id="servicesBox">
+                <label><input type="checkbox" value="تنمية مهارات وتعديل سلوك" /> تنمية مهارات وتعديل سلوك</label>
+                <label><input type="checkbox" value="تخاطب" /> تخاطب</label>
+                <label><input type="checkbox" value="تكامل حسي" /> تكامل حسي</label>
+                <label><input type="checkbox" value="تقيم شامل" /> تقيم شامل</label>
+                <label><input type="checkbox" value="ارشاد نفسي واختبارات ومقاييس" /> ارشاد نفسي واختبارات ومقاييس</label>
+                <label><input type="checkbox" value="علاج طبيعي" /> علاج طبيعي</label>
+                <label><input type="checkbox" value="تأهيل مهني" /> تأهيل مهني</label>
+                <label><input type="checkbox" value="علاج وظيفي" /> علاج وظيفي</label>
+                <label><input type="checkbox" value="كشف باطنة" /> كشف باطنة</label>
+                <label><input type="checkbox" value="كشف أنف وأذن" /> كشف أنف وأذن</label>
+                <label><input type="checkbox" value="نشاط ثقافي" /> نشاط ثقافي</label>
+                <label><input type="checkbox" value="نشاط مكتبة" /> نشاط مكتبة</label>
+              </div>
+
+              <label>توزيع الحالة على التخصصات وتعيين الأخصائي المسؤول لكل تخصص</label>
+              <div class="quick-chips">
+                <button type="button" class="quick-chip-btn" onclick="toggleCaseSpecialtyChip('تنمية مهارات وتعديل سلوك')">🎯 تنمية مهارات</button>
+                <button type="button" class="quick-chip-btn" onclick="toggleCaseSpecialtyChip('تخاطب')">🗣️ تخاطب</button>
+                <button type="button" class="quick-chip-btn" onclick="toggleCaseSpecialtyChip('تكامل حسي')">🧩 تكامل حسي</button>
+                <button type="button" class="quick-chip-btn" onclick="toggleCaseSpecialtyChip('تقيم شامل')">📋 تقيم شامل</button>
+                <button type="button" class="quick-chip-btn" onclick="toggleCaseSpecialtyChip('ارشاد نفسي واختبارات ومقاييس')">🧠 ارشاد نفسي</button>
+                <button type="button" class="quick-chip-btn" onclick="selectAllOfficialSpecialties(true)">☑️ الكل</button>
+                <button type="button" class="quick-chip-btn" onclick="selectAllOfficialSpecialties(false)">☐ إلغاء</button>
+              </div>
+              <div id="caseAssignmentsBox" class="assignments-grid"></div>
+              <div id="caseInlineServicesScheduleBox" class="inline-services-schedule-box" style="margin-top:12px"></div>
+              <div class="grid" style="margin-top:8px">
+                <div><input id="newSpecialtyInput" placeholder="إضافة تخصص جديد إضافي (اختياري)..." /></div>
+                <div><button type="button" class="small teal" onclick="addCustomSpecialty()">➕ إضافة التخصص للقائمة</button></div>
+              </div>
+
+              <label for="fPlan">خطة البرنامج</label>
+              <textarea id="fPlan" rows="2" placeholder="البرنامج المقترح وعدد الجلسات..."></textarea>
+              <div class="quick-chips">
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fPlan','جلسة واحدة أسبوعياً')">⌨️ جلسة أسبوعياً</button>
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fPlan','جلستان أسبوعياً')">⌨️ جلستان أسبوعياً</button>
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fPlan','3 جلسات أسبوعياً')">⌨️ 3 جلسات أسبوعياً</button>
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fPlan','خطة 3 أشهر مع إعادة تقييم')">⌨️ خطة 3 أشهر</button>
+              </div>
+
+              <div class="grid">
+                <div>
+                  <label for="fStartDate">تاريخ بدء البرنامج</label>
+                  <input id="fStartDate" type="date" />
+                </div>
+                <div>
+                  <label for="fEndDate">تاريخ انتهاء متوقع</label>
+                  <input id="fEndDate" type="date" />
+                </div>
+              </div>
+            </div>
+
+            <div id="ct-follow" style="display:none">
+              <div class="grid">
+                <div>
+                  <label for="fLastFollow">آخر جلسة / آخر متابعة</label>
+                  <div class="row-btns">
+                    <input id="fLastFollow" type="date" style="flex:2" />
+                    <button type="button" class="small gray" onclick="fillTodayDate('fLastFollow')">📅 اليوم</button>
+                  </div>
+                </div>
+                <div>
+                  <label for="fProgress">نسبة التقدم</label>
+                  <select id="fProgress">
+                    <option>لم يبدأ بعد</option>
+                    <option>تقدم بسيط - 25%</option>
+                    <option>تقدم متوسط - 50%</option>
+                    <option>تقدم جيد - 75%</option>
+                    <option>تقدم ممتاز - 100%</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid">
+                <div>
+                  <label for="fNextFollow">موعد المتابعة القادمة</label>
+                  <input id="fNextFollow" type="date" />
+                  <div class="row-btns">
+                    <button type="button" class="small gray" onclick="suggestNextFollowDate(7)">📅 +7 أيام</button>
+                    <button type="button" class="small gray" onclick="suggestNextFollowDate(14)">📅 +14 يوماً</button>
+                    <button type="button" class="small gray" onclick="suggestNextFollowDate(30)">📅 +30 يوماً</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="grid">
+                    <div>
+                      <label for="fCompanion">هل يحتاج مرافق دائم؟</label>
+                      <select id="fCompanion">
+                        <option>لا</option>
+                        <option>نعم - مرافق واحد</option>
+                        <option>نعم - مرافقين</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="fNeed">احتياج خاص</label>
+                      <select id="fNeed">
+                        <option>لا يوجد</option>
+                        <option>كرسي متحرك</option>
+                        <option>مترجم إشارة</option>
+                        <option>مكان هادئ</option>
+                        <option>مساعدة في الكشف</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <label for="fFollowNotes">ملاحظات المتابعة</label>
+              <textarea id="fFollowNotes" rows="2" placeholder="إيه اللي تحسن؟ إيه اللي لسه صعب؟"></textarea>
+              <div class="quick-chips">
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fFollowNotes','تحسن ملحوظ في التواصل البصري والانتباه')">⌨️ تحسن في الانتباه</button>
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fFollowNotes','التزام منتظم بالحضور وتنفيذ التمارين')">⌨️ التزام منتظم</button>
+                <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('fFollowNotes','يحتاج متابعة وتدريب منزلي لولي الأمر')">⌨️ تدريب منزلي</button>
+              </div>
+
+              <div class="case-gift-section-box" id="caseGiftFormBox">
+                <div class="section-head-row" style="margin-bottom:6px">
+                  <h3 style="margin:0;color:#be185d">🎁 الهدية أو الواجبة للحالة</h3>
+                  <span class="badge badge-purple">حصرياً داخل ملف الحالة</span>
+                </div>
+                <p class="muted-text" style="margin-bottom:8px">سجّل أو عدّل الهدايا والوجبات والمستحقات المرتبطة بهذه الحالة مباشرة، أو أدرها من داخل نافذة المعاينة الكاملة.</p>
+                <div class="grid">
+                  <div>
+                    <label for="caseGiftEvent">المناسبة / مصدر الصرف</label>
+                    <select id="caseGiftEvent"></select>
+                  </div>
+                  <div>
+                    <label for="caseGiftType">نوع الهدية / الواجبة</label>
+                    <select id="caseGiftType">
+                      <option>هدية عامة - شنطة قادرون</option>
+                      <option>لعبة تعليمية</option>
+                      <option>تيشيرت + كاب</option>
+                      <option>أدوات ثقافية</option>
+                      <option>شهادة تقدير + هدية</option>
+                      <option>واجبة / مستحق شهري</option>
+                      <option>أخرى</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="caseGiftSize">المقاس (إن وجد)</label>
+                    <select id="caseGiftSize">
+                      <option>لا يوجد</option>
+                      <option>S</option>
+                      <option>M</option>
+                      <option>L</option>
+                      <option>XL</option>
+                      <option>XXL</option>
+                      <option>أطفال</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="caseGiftReceived">حالة استلام الهدية / الواجبة</label>
+                    <select id="caseGiftReceived">
+                      <option>نعم - استلم ✅</option>
+                      <option>لا - لم يستلم ❌</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="caseMealType">نوع الوجبة</label>
+                    <select id="caseMealType">
+                      <option>وجبة كاملة</option>
+                      <option>وجبة خفيفة</option>
+                      <option>وجبة خاصة</option>
+                      <option>لم يستلم</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="caseMealReceived">استلم وجبة؟</label>
+                    <select id="caseMealReceived">
+                      <option>نعم - استلم ✅</option>
+                      <option>لا - لم يستلم ❌</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="caseGiftSigner">المستلم / التوقيع</label>
+                    <input id="caseGiftSigner" placeholder="ولي الأمر / اسم المستلم" />
+                  </div>
+                  <div>
+                    <label for="caseGiftNotes">ملاحظات الهدية أو الواجبة</label>
+                    <input id="caseGiftNotes" placeholder="تفاصيل إضافية اختيارية..." />
+                  </div>
+                </div>
+                <div class="row-btns" style="margin-top:8px">
+                  <button class="pink" type="button" onclick="saveCaseFormGift()">🎁 حفظ الهدية أو الواجبة للحالة</button>
+                  <button class="small green" type="button" onclick="exportGiftExcel()">📤 تصدير كشف الهدايا Excel</button>
+                  <button class="small orange" type="button" onclick="copyGift()">📋 نسخ السجل</button>
+                </div>
+                <div id="caseGiftsList" style="margin-top:10px"></div>
+              </div>
+            </div>
+
+            <div id="ct-custom" style="display:none">
+              <p class="muted-text">حقول إضافية مخصصة - أضف أي حقل تحتاجه لملف الحالة ده، وهيتحفظ معاه وهيطلع في التقرير والتصدير.</p>
+              <div id="customFieldsList"></div>
+              <div class="grid">
+                <div><label for="customFieldName">اسم الحقل المخصص</label><input id="customFieldName" placeholder="مثال: فصيلة الدم" /></div>
+                <div><label for="customFieldValue">قيمة الحقل</label><input id="customFieldValue" placeholder="مثال: O+" /></div>
+              </div>
+              <button class="blue" type="button" onclick="addCustomField()">➕ إضافة حقل مخصص</button>
+              <p class="muted-text" style="margin-top:8px">حقول جاهزة بضغطة:</p>
+              <div class="row-btns">
+                <button class="small gray" type="button" onclick="addPresetCustom('فصيلة الدم','')">🩸 فصيلة الدم</button>
+                <button class="small gray" type="button" onclick="addPresetCustom('الحساسية','لا يوجد')">⚠️ الحساسية</button>
+                <button class="small gray" type="button" onclick="addPresetCustom('الأدوية الحالية','لا يوجد')">💊 الأدوية</button>
+                <button class="small gray" type="button" onclick="addPresetCustom('المدرسة','')">🏫 المدرسة</button>
+                <button class="small gray" type="button" onclick="addPresetCustom('رقم بطاقة الخدمات','')">🪪 بطاقة الخدمات</button>
+                <button class="small gray" type="button" onclick="addPresetCustom('الحالة الاجتماعية لولي الأمر','')">👨‍👩‍👦 حالة ولي الأمر</button>
+              </div>
+            </div>
+
+            <p id="formError" class="error-text"></p>
+            <div class="row-btns">
+              <button class="green" type="button" onclick="saveCase('new')">💾 حفظ</button>
+              <button class="teal" type="button" onclick="saveCase('appointments')">🗓️ حفظ الحالة وتحديد المواعيد</button>
+              <button class="blue" type="button" onclick="saveCase('draft')">📝 حفظ كمسودة</button>
+            </div>
+            <div class="row-btns">
+              <button class="purple" type="button" onclick="saveCase('addnew')">➕ حفظ وإضافة جديد</button>
+              <button class="orange" type="button" onclick="saveCase('print')">🖨️ حفظ وطباعة</button>
+            </div>
+            <div class="row-btns">
+              <button class="green" type="button" onclick="saveCase('whatsapp')">💬 حفظ وإرسال واتساب</button>
+              <button class="gray" type="button" onclick="clearCaseForm(true)">🔄 مسح / حالة جديدة</button>
+            </div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sc-list" data-active="false">
+          <div class="card blue">
+            <h2>🔍 بحث وفلترة ملفات الحالات</h2>
+            <input id="searchCase" placeholder="🔍 ابحث بالاسم أو الكود أو القومي أو الموبايل أو ولي الأمر..." oninput="renderCases()" />
+            <div class="grid">
+              <div>
+                <label for="filterStatus">فلتر طبيعة الحالة</label>
+                <select id="filterStatus" onchange="renderCases()">
+                  <option value="">الكل</option>
+                  <option value="نشطة">نشطة</option>
+                  <option value="انتظار">انتظار</option>
+                  <option value="منقطع">منقطع</option>
+                  <option value="انهى برامجه">أنهى برامجه</option>
+                </select>
+              </div>
+              <div>
+                <label for="filterBranch">فلتر الفرع</label>
+                <select id="filterBranch" onchange="renderCases()">
+                  <option value="">كل الفروع</option>
+                  <option value="الابعاديه">الابعاديه</option>
+                  <option value="ايتاى البارود">ايتاى البارود</option>
+                  <option value="بريم">بريم</option>
+                  <option value="رشيد">رشيد</option>
+                  <option value="الإدارة المركزية">الإدارة المركزية</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+              </div>
+              <div>
+                <label for="filterDiag">فلتر التشخيص</label>
+                <select id="filterDiag" onchange="renderCases()">
+                  <option value="">كل التشخيصات</option>
+                  <option>اضطراب طيف التوحد</option>
+                  <option>إعاقة ذهنية</option>
+                  <option>إعاقة حركية</option>
+                  <option>إعاقة سمعية</option>
+                  <option>إعاقة بصرية</option>
+                  <option>صعوبات تعلم</option>
+                  <option>تأخر لغوي</option>
+                  <option>فرط حركة وتشتت</option>
+                  <option>متلازمة داون</option>
+                  <option>أخرى</option>
+                </select>
+              </div>
+              <div>
+                <label for="sortCases">ترتيب</label>
+                <select id="sortCases" onchange="renderCases()">
+                  <option value="new">الأحدث</option>
+                  <option value="name">بالاسم</option>
+                  <option value="age">بالسن</option>
+                  <option value="status">بطبيعة الحالة</option>
+                </select>
+              </div>
+              <div>
+                <label for="filterPathway">فلتر مسار الحالة</label>
+                <select id="filterPathway" onchange="renderCases()">
+                  <option value="">كل مراحل المسار</option>
+                  <option value="حجز كشف وتقيم">حجز كشف وتقيم</option>
+                  <option value="تم الكشف والتقييم">تم الكشف والتقييم</option>
+                  <option value="موزع على التخصصات">موزع على التخصصات</option>
+                  <option value="أنهى البرنامج">أنهى البرنامج</option>
+                </select>
+              </div>
+              <div>
+                <label for="filterCaseStaff">فلتر الأخصائي المعين</label>
+                <select id="filterCaseStaff" onchange="renderCases()">
+                  <option value="">كل الأخصائيين</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-btns">
+              <button class="small" type="button" onclick="exportCasesExcel()">📦 تصدير الحالات إكسل</button>
+              <button class="small blue" type="button" onclick="exportCasesWord()">📄 تصدير وورد</button>
+              <button class="small orange" type="button" onclick="exportAllJSON()">💾 تصدير JSON</button>
+              <button class="small red" type="button" onclick="deleteFilteredCases()">🗑️ حذف المعروض</button>
+            </div>
+          </div>
+
+          <div class="card blue">
+            <h2>📋 ملفات الحالات - <span id="casesCount">0</span> حالة</h2>
+            <div id="casesList" class="cards-grid-compact"></div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sc-appointments" data-active="false">
+            <div class="card teal">
+              <div class="section-head-row">
+                <h2>🗓️ مواعيد الحالة والجدولة الموحدة للخدمات</h2>
+                <button class="small gray" type="button" onclick="showSectionSubTab('sec-case','sc-form')">✏️ بيانات الحالة والخدمات</button>
+              </div>
+              <p class="muted-text">إدارة مواعيد الحالة محصورة بالكامل هنا داخل ملف الحالة: حدد التخصص/الخدمة، ثم الأخصائي، ثم الموعد (دائم أسبوعياً / مخصص / تقييم أو متابعة)، مع فحص تعارض فعلي 100% ومزامنة تلقائية مع جدول الأخصائي والجدول العام.</p>
+              <label for="csCaseSelect">الحالة المختارة *</label>
+              <select id="csCaseSelect" onchange="onCaseAppointmentCaseChange()"></select>
+              <div id="csCaseSummaryBox" class="info-box" style="margin-top:10px"></div>
+
+              <div class="pv-tabs-bar cs-appt-subtabs">
+                <button type="button" id="btn-cs-tab-form" class="pv-tab-btn active" onclick="showCaseApptPanel('form')">🗓️ تحديد موعد جديد / الخدمات</button>
+                <button type="button" id="btn-cs-tab-avail" class="pv-tab-btn" onclick="showCaseApptPanel('avail')">👨‍⚕️ معاينة أوقات الأخصائي</button>
+                <button type="button" id="btn-cs-tab-records" class="pv-tab-btn" onclick="showCaseApptPanel('records')">📋 سجل مواعيد الحالة (<span id="csTabRecordsCount">0</span>)</button>
+              </div>
+            </div>
+
+            <div id="cs-panel-form">
+              <div class="card teal">
+                <div id="csServicesCardsGrid" class="services-cards-grid"></div>
+              </div>
+
+              <div class="card blue" id="csRuleFormCard">
+                <div class="section-head-row">
+                  <h2 id="csRuleFormTitle">🗓️ تحديد موعد الخدمة للحالة</h2>
+                  <button class="small gray" type="button" onclick="clearCaseScheduleForm(true)">🔄 تفريغ النموذج</button>
+                </div>
+
+                <div class="grid">
+                  <div class="unified-step-block">
+                    <div class="unified-step-title">1️⃣ التخصص / الخدمة المطلوبة</div>
+                    <select id="csSpecialtySelect" onchange="selectCaseServiceForSchedule(this.value)"></select>
+                  </div>
+
+                  <div class="unified-step-block">
+                    <div class="unified-step-title">2️⃣ الأخصائي المسؤول (مع الإتاحة الفعلية)</div>
+                    <select id="csStaffSelect" onchange="previewCaseScheduleValidation()"></select>
+                    <div id="csStaffAvailabilityBadge" class="staff-avail-badge neutral" style="margin-top:6px">ℹ️ اختر الأخصائي لعرض حالة الإتاحة الفعلية</div>
+                  </div>
+                </div>
+
+                <div class="unified-step-block">
+                  <div class="unified-step-title">3️⃣ الموعد ونوع الجدولة</div>
+                  <div class="tabs-inner" style="margin-bottom:8px">
+                    <button type="button" id="csModeRecurring" class="active" onclick="setCaseScheduleMode('recurring')">🔄 مواعيد دائمة (أسبوعياً)</button>
+                    <button type="button" id="csModeCustom" onclick="setCaseScheduleMode('custom')">📆 مواعيد مخصصة</button>
+                    <button type="button" id="csModeEval" onclick="setCaseScheduleMode('eval_followup')">🩺 تقييم أو متابعة</button>
+                  </div>
+
+                  <div id="csCustomSubRow" class="tabs-inner" style="display:none;margin-bottom:8px">
+                    <button type="button" id="csCustomSpanSingle" class="active" onclick="setCaseCustomSpan('single_date')">📌 تاريخ ويوم محدد</button>
+                    <button type="button" id="csCustomSpanRange" onclick="setCaseCustomSpan('date_range')">📆 فترة زمنية مؤقتة (من – إلى)</button>
+                  </div>
+
+                  <div id="csEvalSubRow" class="tabs-inner" style="display:none;margin-bottom:8px">
+                    <button type="button" id="csEvalKindInitial" class="active" onclick="setCaseEvalKind('تقييم أولي')">📋 تقييم أولي</button>
+                    <button type="button" id="csEvalKindFollow" onclick="setCaseEvalKind('متابعة دورية')">🔄 متابعة دورية</button>
+                  </div>
+
+                  <div id="csWeekdaysRow" style="margin-top:8px">
+                    <label>أيام الأسبوع الثابتة *</label>
+                    <div id="csWeekdaysWrap" class="weekday-chips-grid">
+                      <button type="button" class="weekday-chip-btn" data-day="السبت" onclick="toggleCaseScheduleWeekday('السبت')">السبت</button>
+                      <button type="button" class="weekday-chip-btn" data-day="الأحد" onclick="toggleCaseScheduleWeekday('الأحد')">الأحد</button>
+                      <button type="button" class="weekday-chip-btn" data-day="الاثنين" onclick="toggleCaseScheduleWeekday('الاثنين')">الاثنين</button>
+                      <button type="button" class="weekday-chip-btn" data-day="الثلاثاء" onclick="toggleCaseScheduleWeekday('الثلاثاء')">الثلاثاء</button>
+                      <button type="button" class="weekday-chip-btn" data-day="الأربعاء" onclick="toggleCaseScheduleWeekday('الأربعاء')">الأربعاء</button>
+                      <button type="button" class="weekday-chip-btn" data-day="الخميس" onclick="toggleCaseScheduleWeekday('الخميس')">الخميس</button>
+                      <button type="button" class="weekday-chip-btn" data-day="الجمعة" onclick="toggleCaseScheduleWeekday('الجمعة')">الجمعة</button>
+                    </div>
+                  </div>
+
+                  <div id="csDateRangeRow" class="grid" style="margin-top:8px">
+                    <div>
+                      <label for="csStartDate">تاريخ بداية التطبيق</label>
+                      <input id="csStartDate" type="date" onchange="previewCaseScheduleValidation()" />
+                    </div>
+                    <div id="csEndDateWrap" style="display:none">
+                      <label for="csEndDate">تاريخ نهاية الفترة المحددة *</label>
+                      <input id="csEndDate" type="date" onchange="previewCaseScheduleValidation()" />
+                    </div>
+                  </div>
+
+                  <div id="csSingleDateRow" style="display:none;margin-top:8px">
+                    <label for="csSingleDate">تاريخ الموعد المحدد *</label>
+                    <input id="csSingleDate" type="date" onchange="previewCaseScheduleValidation()" />
+                  </div>
+
+                  <div class="grid" style="margin-top:8px">
+                    <div>
+                      <label for="csStartTime">وقت بداية الجلسة *</label>
+                      <input id="csStartTime" type="time" value="09:00" oninput="onCaseStartTimeChanged()" onchange="onCaseStartTimeChanged()" />
+                    </div>
+                    <div>
+                      <label for="csEndTime">وقت نهاية الجلسة *</label>
+                      <input id="csEndTime" type="time" value="09:30" oninput="previewCaseScheduleValidation()" onchange="previewCaseScheduleValidation()" />
+                    </div>
+                    <div>
+                      <label for="csDurationPreset">المدة القياسية السريعة</label>
+                      <select id="csDurationPreset" onchange="setCaseScheduleDurationPreset(this.value)">
+                        <option value="30" selected>30 دقيقة</option>
+                        <option value="45">45 دقيقة</option>
+                        <option value="60">60 دقيقة</option>
+                        <option value="90">90 دقيقة</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="quick-chips" style="margin-top:6px">
+                    <button type="button" class="quick-chip-btn" onclick="setCaseScheduleDurationPreset(30)">⏱️ 30 د</button>
+                    <button type="button" class="quick-chip-btn" onclick="setCaseScheduleDurationPreset(45)">⏱️ 45 د</button>
+                    <button type="button" class="quick-chip-btn" onclick="setCaseScheduleDurationPreset(60)">⏱️ 60 د</button>
+                    <button type="button" class="quick-chip-btn" onclick="renderSmartSlotRecommendations(true)">⚡ ترشيح أنسب الأوقات المتاحة</button>
+                  </div>
+
+                  <div class="grid" style="margin-top:8px">
+                    <div>
+                      <label for="csStatusSelect">حالة الموعد / الخطة</label>
+                      <select id="csStatusSelect">
+                        <option value="نشط 🔄">نشط 🔄 (مزامن ومستمر)</option>
+                        <option value="موقوف ⏸️">موقوف مؤقتاً ⏸️</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="csNotes">ملاحظات إضافية (اختياري)</label>
+                      <input id="csNotes" placeholder="مثال: جلسة فردية بقاعة التخاطب 2..." />
+                    </div>
+                  </div>
+                </div>
+
+                <div id="csConflictBanner" style="display:none;margin:10px 0"></div>
+                <div id="csSmartSlotsPanel" class="info-box" style="margin:10px 0"></div>
+
+                <p id="csFormError" class="error-text"></p>
+                <div class="unified-step-block">
+                  <div class="unified-step-title">4️⃣ الحفظ وإضافة خدمات أخرى للحالة</div>
+                  <div class="row-btns">
+                    <button class="green" type="button" onclick="saveCaseScheduleRule()">💾 حفظ</button>
+                    <button class="teal" type="button" onclick="prepareAnotherServiceForCase()">➕ إضافة خدمة أخرى للحالة</button>
+                    <button class="gray" type="button" onclick="clearCaseScheduleForm(true)">🔄 تفريغ النموذج</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="cs-panel-avail" style="display:none">
+              <div class="card purple">
+                <div id="csSpecialistPreviewPanel"></div>
+              </div>
+            </div>
+
+            <div id="cs-panel-records" style="display:none">
+              <div class="card teal">
+                <h2>📋 سجل مواعيد الحالة (الدائمة والمخصصة حسب الخدمة)</h2>
+                <div id="csRulesList"></div>
+                <h3 style="margin-top:16px">🩺 مواعيد التقييم الأولي والمتابعة الدورية</h3>
+                <div id="csEvalFollowupList"></div>
+                <h3 style="margin-top:16px">🔄 الجلسات القادمة المزامنة تلقائياً في جدول المركز</h3>
+                <div id="csSyncedList"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب: الإدارة المركزية (متابعة الفروع الأربعة + إرسال التوجيهات) ===== -->
+        <section id="sec-central" style="display:none">
+          <div class="card teal">
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="cen-overview" onclick="showSectionSubTab('sec-central','cen-overview')" class="active">🏢 بطاقات الفروع الأربعة</button>
+              <button type="button" data-subtab="cen-table" onclick="showSectionSubTab('sec-central','cen-table')">📈 جدول المقارنة الإجمالي</button>
+              <button type="button" data-subtab="cen-directives" onclick="showSectionSubTab('sec-central','cen-directives')">📢 إرسال التوجيهات والتنبيهات</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="cen-overview" data-active="true">
+          <div class="card teal">
+            <div class="section-head-row">
+              <h2>🏛️ الإدارة المركزية - لوحة الرقابة والمقارنة الموحدة</h2>
+              <div class="row-btns compact-row">
+                <button class="small green" type="button" onclick="openCentralReport('all')">📊 تقرير مجمع للفروع</button>
+                <button class="small blue" type="button" onclick="showMainTab('sec-generator')">🏭 توليد نسخة فرع</button>
+              </div>
+            </div>
+            <div id="centralIsolationNotice" class="info-box" style="display:none"></div>
+            <p class="muted-text">متابعة ومقارنة فورية لجميع الفروع الأربعة (الابعاديه، ايتاى البارود، بريم، رشيد) وأي فروع إضافية في لوحة واحدة، مع إمكانية فتح أي فرع أو إصدار تقارير فردية ومجمعة وإرسال التنبيهات.</p>
+            <div id="centralBranchesGrid" class="central-grid"></div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="cen-table" data-active="false">
+          <div class="card teal">
+            <h2>📈 جدول المقارنة الإجمالي للفروع</h2>
+            <div class="table-wrap">
+              <table class="tabular-nums">
+                <thead>
+                  <tr>
+                    <th>الفرع / الوحدة</th>
+                    <th>إجمالي الحالات</th>
+                    <th>نشطة</th>
+                    <th>انتظار</th>
+                    <th>منقطع</th>
+                    <th>أنهى برامجه</th>
+                    <th>المواعيد</th>
+                    <th>الموظفون</th>
+                    <th>المناسبات</th>
+                    <th>الهدايا / الوجبات</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="centralComparisonBody"></tbody>
+              </table>
+            </div>
+            <div class="row-btns" style="margin-top:10px">
+              <button class="small green" type="button" onclick="exportCentralComparisonExcel()">📦 تصدير مقارنة الفروع Excel</button>
+              <button class="small blue" type="button" onclick="openCentralReport('all')">📄 معاينة التقرير المجمع</button>
+            </div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="cen-directives" data-active="false">
+          <div class="card purple">
+            <h2>📢 إرسال توجيهات وتنبيهات الإدارة المركزية للفروع</h2>
+            <div class="grid">
+              <div>
+                <label for="dirTargetBranch">الجهة / الفرع المستهدف</label>
+                <select id="dirTargetBranch">
+                  <option value="الكل">كل الفروع الأربعة</option>
+                  <option value="الابعاديه">الابعاديه</option>
+                  <option value="ايتاى البارود">ايتاى البارود</option>
+                  <option value="بريم">بريم</option>
+                  <option value="رشيد">رشيد</option>
+                </select>
+              </div>
+              <div>
+                <label for="dirPriority">درجة الأهمية</label>
+                <select id="dirPriority">
+                  <option value="هام">هام 🟡</option>
+                  <option value="عاجل 🔴">عاجل 🔴</option>
+                  <option value="عادي">عادي 🔵</option>
+                </select>
+              </div>
+            </div>
+            <label for="dirTitle">عنوان التوجيه / التنبيه *</label>
+            <input id="dirTitle" placeholder="مثال: تحديث كشوف الحالات الشهرية قبل نهاية الأسبوع" />
+            <label for="dirMessage">نص التوجيه التفصيلي *</label>
+            <textarea id="dirMessage" rows="2" placeholder="اكتب التعليمات الموجهة للفرع..."></textarea>
+            <button class="purple" type="button" onclick="sendCentralDirective()">📤 إرسال وحفظ التوجيه للفروع</button>
+            <h3 style="margin-top:12px">📋 سجل التوجيهات المرسلة ومتابعة الاطلاع</h3>
+            <div id="centralDirectivesList"></div>
+          </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب 2: المناسبات ===== -->
+        <section id="sec-events" style="display:none">
+          <div class="card purple">
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="sev-list" onclick="showSectionSubTab('sec-events','sev-list')" class="active">📋 قائمة المناسبات</button>
+              <button type="button" data-subtab="sev-add" onclick="showSectionSubTab('sec-events','sev-add')">➕ تسجيل مناسبة جديدة</button>
+              <button type="button" data-subtab="sev-att" onclick="showSectionSubTab('sec-events','sev-att')">✅ موافقات الحضور</button>
+              <button type="button" data-subtab="sev-prep" onclick="showSectionSubTab('sec-events','sev-prep')">🛠️ التجهيزات قبل/أثناء/بعد</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sev-add" data-active="false">
+          <div class="card purple">
+            <h2>🎉 تسجيل مناسبة جديدة</h2>
+            <div class="grid">
+              <div><label for="evName">اسم المناسبة *</label><input id="evName" placeholder="مثال: احتفالية اليوم العالمي للمعاقين - رشيد" /></div>
+              <div><label for="evDate">تاريخ المناسبة *</label><input id="evDate" type="date" /></div>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="evBranch">مكان المناسبة / الفرع</label>
+                <select id="evBranch">
+                  <option value="الابعاديه">الابعاديه</option>
+                  <option value="ايتاى البارود">ايتاى البارود</option>
+                  <option value="بريم">بريم</option>
+                  <option value="رشيد">رشيد</option>
+                  <option value="الإدارة المركزية">الإدارة المركزية</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+                <div class="quick-chips">
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('evBranch','الابعاديه')">🏢 الابعاديه</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('evBranch','ايتاى البارود')">🏢 ايتاى البارود</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('evBranch','بريم')">🏢 بريم</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('evBranch','رشيد')">🏢 رشيد</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('evBranch','الإدارة المركزية')">🏛️ المركزية</button>
+                </div>
+              </div>
+              <div>
+                <label for="evType">نوع المناسبة</label>
+                <select id="evType"><option>احتفالية</option><option>قافلة طبية</option><option>نشاط ثقافي</option><option>نشاط رياضي</option><option>رحلة</option><option>ورشة تدريبية</option><option>أخرى</option></select>
+              </div>
+            </div>
+            <div class="grid">
+              <div><label for="evPartners">الجهات المشاركة</label><input id="evPartners" placeholder="مثال: الصحة - ثقافة البحيرة - مكتبة دمنهور" /></div>
+              <div><label for="evTarget">عدد الحالات المستهدف</label><input id="evTarget" type="number" placeholder="مثال: 150" /></div>
+            </div>
+            <div class="grid">
+              <div><label for="evTimeStart">وقت البدء</label><input id="evTimeStart" type="time" /></div>
+              <div><label for="evTimeEnd">وقت الانتهاء</label><input id="evTimeEnd" type="time" /></div>
+            </div>
+            <label for="evDesc">وصف المناسبة</label><textarea id="evDesc" rows="2" placeholder="وصف مختصر..."></textarea>
+            <h3>⚙️ حقول مخصصة للمناسبة</h3>
+            <div id="eventCustomList"></div>
+            <div class="grid">
+              <div><label for="evCustomName">اسم الحقل</label><input id="evCustomName" placeholder="مثال: اسم الراعي" /></div>
+              <div><label for="evCustomValue">القيمة</label><input id="evCustomValue" placeholder="مثال: ..." /></div>
+            </div>
+            <button class="blue" type="button" onclick="addEventCustom()">➕ إضافة حقل للمناسبة</button>
+            <div class="row-btns">
+              <button class="small gray" type="button" onclick="addPresetEventCustom('اسم الراعي','')">🏷️ اسم الراعي</button>
+              <button class="small gray" type="button" onclick="addPresetEventCustom('الميزانية','')">💰 الميزانية</button>
+              <button class="small gray" type="button" onclick="addPresetEventCustom('عدد المتطوعين','')">🙋 المتطوعين</button>
+              <button class="small gray" type="button" onclick="addPresetEventCustom('عدد الهدايا','')">🎁 عدد الهدايا</button>
+            </div>
+            <button class="purple" type="button" onclick="addEvent()">➕ إضافة المناسبة</button>
+            <p id="evError" class="error-text"></p>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sev-list" data-active="true">
+          <div class="card purple">
+            <h2>📋 قائمة المناسبات - <span id="eventsCount">0</span> مناسبة</h2>
+            <div id="eventsList" class="cards-grid-compact"></div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sev-att" data-active="false">
+          <div class="card purple">
+            <h2>✅ موافقة الحالات على الحضور</h2>
+            <label for="attEvent">اختر المناسبة</label><select id="attEvent" onchange="renderAttendance()"></select>
+            <label for="attCase">اختر الحالة</label><select id="attCase"></select>
+            <label for="attStatus">موافقة الحضور</label>
+            <select id="attStatus"><option>موافق على الحضور ✅</option><option>معتذر - لن يحضر ❌</option><option>انتظار التأكيد ⏳</option><option>سيحضر مع مرافق 👨‍👩‍👦</option></select>
+            <label for="attNotes">ملاحظات الموافقة</label><input id="attNotes" placeholder="مثال: أكد بالتليفون..." />
+            <button class="purple" type="button" onclick="addAttendance()">➕ تسجيل موافقة الحضور</button>
+            <button class="blue" type="button" onclick="addAllActiveToEvent()">➕ إضافة كل الحالات النشطة للمناسبة دي</button>
+            <div id="attendanceList" style="margin-top:10px"></div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sev-prep" data-active="false">
+          <div class="card orange">
+            <h2>🛠️ تجهيزات المناسبة - قبل / أثناء / بعد</h2>
+            <label for="prepEvent">اختر المناسبة للتجهيز</label><select id="prepEvent" onchange="renderEventPrep()"></select>
+            <div class="tabs-inner">
+              <button type="button" onclick="showPrepPhase('before')" id="btn-prep-before" class="active">📋 قبل المناسبة</button>
+              <button type="button" onclick="showPrepPhase('during')" id="btn-prep-during">🎉 أثناء المناسبة</button>
+              <button type="button" onclick="showPrepPhase('after')" id="btn-prep-after">📦 بعد المناسبة</button>
+            </div>
+            <p><b>نسبة تجهيز المرحلة:</b> <span id="prepPhasePercent">0%</span></p>
+            <div id="prepPhaseList"></div>
+            <label for="newPrepPhaseItem">إضافة بند تجهيز للمرحلة دي</label><input id="newPrepPhaseItem" placeholder="مثال: تجهيز الكراسي..." />
+            <button class="orange" type="button" onclick="addPrepPhaseItem()">➕ إضافة بند</button>
+            <div class="row-btns">
+              <button class="green" type="button" onclick="exportEventPrep()">📤 تصدير تجهيزات المناسبة Excel</button>
+              <button class="blue" type="button" onclick="copyEventPrep()">📋 نسخ تجهيزات المناسبة</button>
+            </div>
+          </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب 3: جداول المواعيد (للحالات والمركز والفروع) ===== -->
+        <section id="sec-schedules" style="display:none">
+          <div class="card teal">
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="ssch-table" onclick="showSectionSubTab('sec-schedules','ssch-table')" class="active">🗓️ جدول المواعيد والفلترة</button>
+              <button type="button" data-subtab="ssch-form" onclick="showSectionSubTab('sec-schedules','ssch-form')">➕ إضافة / تعديل موعد مركز</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="ssch-form" data-active="false">
+          <div class="card teal">
+            <h2 id="schFormTitle">📅 إضافة موعد عام للمركز / الفرع</h2>
+            <div class="info-box" style="margin-bottom:8px">
+              ℹ️ إنشاء وتعديل مواعيد الأطفال/الحالات يتم حصرياً من داخل <b>ملف الحالة &gt; تبويب مواعيد الحالة</b>، وتظهر جميع جلساتها المزامنة تلقائياً في جدول المواعيد العام.
+            </div>
+            <div id="schWorkHoursHint" class="info-box" style="margin-bottom:8px"></div>
+            <div class="grid">
+              <div>
+                <label for="schScope">نطاق الموعد *</label>
+                <select id="schScope" onchange="toggleScheduleCaseField();previewScheduleConflictUI()">
+                  <option value="center">موعد عام للمركز / الفرع</option>
+                </select>
+              </div>
+              <div>
+                <label for="schBranch">الفرع / المركز *</label>
+                <select id="schBranch" onchange="previewScheduleConflictUI()">
+                  <option value="الابعاديه">الابعاديه</option>
+                  <option value="ايتاى البارود">ايتاى البارود</option>
+                  <option value="بريم">بريم</option>
+                  <option value="رشيد">رشيد</option>
+                  <option value="الإدارة المركزية">الإدارة المركزية</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+                <div class="quick-chips">
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('schBranch','الابعاديه')">🏢 الابعاديه</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('schBranch','ايتاى البارود')">🏢 ايتاى البارود</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('schBranch','بريم')">🏢 بريم</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('schBranch','رشيد')">🏢 رشيد</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('schBranch','الإدارة المركزية')">🏛️ المركزية</button>
+                </div>
+              </div>
+            </div>
+            <div id="schCaseWrap" style="display:none">
+              <label for="schCase">اختر الحالة *</label>
+              <select id="schCase" onchange="previewScheduleConflictUI()"></select>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="schType">نوع الموعد</label>
+                <select id="schType">
+                  <option>جلسة تأهيل / تخاطب</option>
+                  <option>متابعة دورية</option>
+                  <option>تقييم وتشخيص</option>
+                  <option>اجتماع فريق العمل</option>
+                  <option>موعد عمل / شفت مركز</option>
+                  <option>قافلة / فعالية</option>
+                </select>
+              </div>
+              <div>
+                <label for="schSpecialty">التخصص المرتبط بالجلسة</label>
+                <select id="schSpecialty"></select>
+                <div class="quick-chips">
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleSpecialtyShortcut('تنمية مهارات وتعديل سلوك')">🎯 مهارات</button>
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleSpecialtyShortcut('تخاطب')">🗣️ تخاطب</button>
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleSpecialtyShortcut('تكامل حسي')">🧩 تكامل حسي</button>
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleSpecialtyShortcut('تقيم شامل')">📋 تقيم شامل</button>
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleSpecialtyShortcut('ارشاد نفسي واختبارات ومقاييس')">🧠 ارشاد نفسي</button>
+                </div>
+              </div>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="schStaff">المسؤول / الأخصائي</label>
+                <select id="schStaff" onchange="previewScheduleConflictUI()"></select>
+              </div>
+              <div>
+                <label for="schDuration">مدة الجلسة (بالدقائق)</label>
+                <input id="schDuration" type="number" min="15" max="180" step="5" value="45" oninput="previewScheduleConflictUI()" />
+                <div class="quick-chips">
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleDurationShortcut(30)">⏱️ 30 د</button>
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleDurationShortcut(45)">⏱️ 45 د</button>
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleDurationShortcut(60)">⏱️ 60 د</button>
+                </div>
+              </div>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="schDate">التاريخ *</label>
+                <input id="schDate" type="date" onchange="previewScheduleConflictUI()" />
+                <div class="quick-chips">
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleDateShortcut(0)">📅 اليوم</button>
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleDateShortcut(1)">📅 غداً</button>
+                  <button type="button" class="quick-chip-btn" onclick="setScheduleDateShortcut(7)">📅 بعد أسبوع</button>
+                </div>
+              </div>
+              <div><label for="schTime">الوقت *</label><input id="schTime" type="time" oninput="previewScheduleConflictUI()" onchange="previewScheduleConflictUI()" /></div>
+            </div>
+            <label for="schTitle">عنوان / تفاصيل الموعد</label>
+            <input id="schTitle" placeholder="مثال: جلسة تخاطب رقم 4 أو اجتماع تنسيق الفروع..." />
+            <div class="quick-chips">
+              <button type="button" class="quick-chip-btn" onclick="applyScheduleTitleFromSpecialty()">⌨️ إدراج عنوان من النوع والتخصص</button>
+              <button type="button" class="quick-chip-btn" onclick="insertQuickPhrase('schTitle','جلسة متابعة وتقييم مرحلي',false)">⌨️ جلسة متابعة وتقييم مرحلي</button>
+            </div>
+            <label for="schStatus">حالة الموعد</label>
+            <select id="schStatus">
+              <option>مجدول 🕒</option>
+              <option>تم الحضور ✅</option>
+              <option>غائب ⚠️</option>
+              <option>مؤجل ⏸️</option>
+              <option>ملغي ❌</option>
+            </select>
+            <div class="quick-chips">
+              <button type="button" class="quick-chip-btn" onclick="setScheduleStatusShortcut('مجدول 🕒')">🕒 مجدول</button>
+              <button type="button" class="quick-chip-btn" onclick="setScheduleStatusShortcut('تم الحضور ✅')">✅ تم</button>
+              <button type="button" class="quick-chip-btn" onclick="setScheduleStatusShortcut('غائب ⚠️')">⚠️ غائب</button>
+              <button type="button" class="quick-chip-btn" onclick="setScheduleStatusShortcut('مؤجل ⏸️')">⏸️ تحويله انتظار</button>
+              <button type="button" class="quick-chip-btn" onclick="setScheduleStatusShortcut('ملغي ❌')">❌ منقطع / ملغي</button>
+            </div>
+            <div id="schConflictHint" style="display:none;margin:8px 0"></div>
+            <div class="row-btns">
+              <button class="green" type="button" onclick="addSchedule()">➕ حفظ الموعد في الجدول</button>
+              <button class="gray" type="button" onclick="clearScheduleForm()">🔄 تفريغ نموذج الموعد</button>
+            </div>
+            <p id="schError" class="error-text"></p>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="ssch-table" data-active="true">
+          <div class="card teal">
+            <div class="section-head-row">
+              <h2>🗓️ جدول المواعيد (الحالات والمركز)</h2>
+              <button class="small green" type="button" onclick="showSectionSubTab('sec-schedules','ssch-form')">➕ إضافة موعد جديد</button>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="filterSchScope">فلتر حسب النطاق</label>
+                <select id="filterSchScope" onchange="renderSchedules()">
+                  <option value="">الكل</option>
+                  <option value="case">مواعيد الحالات</option>
+                  <option value="center">مواعيد المركز والفروع</option>
+                </select>
+              </div>
+              <div>
+                <label for="filterSchBranch">فلتر حسب الفرع</label>
+                <select id="filterSchBranch" onchange="renderSchedules()">
+                  <option value="">كل الفروع</option>
+                  <option value="الابعاديه">الابعاديه</option>
+                  <option value="ايتاى البارود">ايتاى البارود</option>
+                  <option value="بريم">بريم</option>
+                  <option value="رشيد">رشيد</option>
+                  <option value="الإدارة المركزية">الإدارة المركزية</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+              </div>
+            </div>
+            <input id="searchSch" placeholder="🔍 ابحث باسم الحالة أو الموظف أو العنوان..." oninput="renderSchedules()" />
+            <div class="table-wrap">
+              <table class="tabular-nums">
+                <thead>
+                  <tr>
+                    <th>التاريخ والوقت</th>
+                    <th>النطاق</th>
+                    <th>الحالة / الفرع</th>
+                    <th>النوع والتفاصيل</th>
+                    <th>المسؤول</th>
+                    <th>الحالة</th>
+                    <th>إجراء</th>
+                  </tr>
+                </thead>
+                <tbody id="schedulesTableBody"></tbody>
+              </table>
+            </div>
+            <div id="schedulesPaginationWrap"></div>
+            <div class="row-btns" style="margin-top:10px">
+              <button class="small green" type="button" onclick="exportSchedulesExcel()">📦 تصدير جدول المواعيد Excel</button>
+            </div>
+          </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب 4: موظفو المركز ===== -->
+        <section id="sec-staff" style="display:none">
+          <div class="card blue">
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="sstf-list" onclick="showSectionSubTab('sec-staff','sstf-list')" class="active">📋 قائمة موظفي المركز</button>
+              <button type="button" data-subtab="sstf-form" onclick="showSectionSubTab('sec-staff','sstf-form')">➕ إضافة / تعديل موظف</button>
+              <button type="button" data-subtab="sstf-workspace" onclick="showSectionSubTab('sec-staff','sstf-workspace')">🧑‍⚕️ ملف حالات وجلسات كل أخصائي</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sstf-form" data-active="false">
+          <div class="card blue">
+            <h2 id="staffFormTitle">👥 إضافة / تحديث بيانات موظف بالمركز</h2>
+            <p class="muted-text">إدارة فريق العمل والأخصائيين في الفروع الأربعة والإدارة المركزية وربطهم بجداول المواعيد والمتابعة.</p>
+            <div class="grid">
+              <div><label for="stfName">اسم الموظف بالكامل *</label><input id="stfName" placeholder="الاسم الثلاثي / الرباعي" /></div>
+              <div>
+                <label for="stfRole">المسمى الوظيفي / التخصص *</label>
+                <input id="stfRole" placeholder="مثال: أخصائي تخاطب / منسق / إداري" />
+                <div class="quick-chips">
+                  <button type="button" class="quick-chip-btn" onclick="applyStaffRoleShortcut('مدير فرع')">⭐ مدير فرع</button>
+                  <button type="button" class="quick-chip-btn" onclick="applyStaffRoleShortcut('مشرف عام علي المراكز')">🏛️ مشرف عام علي المراكز</button>
+                  <button type="button" class="quick-chip-btn" onclick="applyStaffRoleShortcut('اخصائي')">🧑‍⚕️ اخصائي</button>
+                  <button type="button" class="quick-chip-btn" onclick="applyStaffRoleShortcut('أخصائية')">👩‍⚕️ أخصائية</button>
+                  <button type="button" class="quick-chip-btn" onclick="applyStaffRoleShortcut('عامل')">🛠️ عامل</button>
+                </div>
+              </div>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="stfBranch">الفرع *</label>
+                <select id="stfBranch">
+                  <option value="الابعاديه">الابعاديه</option>
+                  <option value="ايتاى البارود">ايتاى البارود</option>
+                  <option value="بريم">بريم</option>
+                  <option value="رشيد">رشيد</option>
+                  <option value="الإدارة المركزية">الإدارة المركزية</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+                <div class="quick-chips">
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('stfBranch','الابعاديه','stfCenter')">🏢 الابعاديه</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('stfBranch','ايتاى البارود','stfCenter')">🏢 ايتاى البارود</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('stfBranch','بريم','stfCenter')">🏢 بريم</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('stfBranch','رشيد','stfCenter')">🏢 رشيد</button>
+                  <button type="button" class="quick-chip-btn" onclick="setSelectShortcut('stfBranch','الإدارة المركزية','stfCenter')">🏛️ المركزية</button>
+                </div>
+              </div>
+              <div><label for="stfCenter">مركز الشباب / مقر العمل</label><input id="stfCenter" placeholder="مثال: م.ش الابعادية بدمنهور" /></div>
+            </div>
+            <div class="grid">
+              <div><label for="stfPhone">رقم الهاتف (اختياري للاستكمال لاحقاً)</label><input id="stfPhone" placeholder="01xxxxxxxxx" maxlength="11" inputmode="tel" /></div>
+              <div><label for="stfNational">الرقم القومي (اختياري)</label><input id="stfNational" placeholder="14 رقم" maxlength="14" inputmode="numeric" /></div>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="stfShift">مواعيد العمل / الشفت</label>
+                <input id="stfShift" placeholder="مثال: السبت - الأربعاء 9 ص : 2 م" />
+                <div class="quick-chips">
+                  <button type="button" class="quick-chip-btn" onclick="applyOfficialShiftToStaffForm()">🕒 نسخ مواعيد العمل الرسمية للفرع</button>
+                </div>
+              </div>
+              <div>
+                <label for="stfStatus">حالة العمل</label>
+                <select id="stfStatus">
+                  <option>على رأس العمل ✅</option>
+                  <option>إجازة 🌴</option>
+                  <option>منتدب / متابعة 🔁</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid">
+              <div><label for="stfNotes">ملاحظات إضافية</label><input id="stfNotes" placeholder="مؤهلات أو مهام إضافية..." /></div>
+              <div style="display:flex;align-items:flex-end">
+                <label class="inline-check" style="margin-bottom:6px"><input type="checkbox" id="stfIsManager" /> مدير فرع ⭐</label>
+              </div>
+            </div>
+            <label>التخصصات المسندة للأخصائي (تظهر في التوزيع وتقارير الجلسات)</label>
+            <div class="quick-chips">
+              <button type="button" class="quick-chip-btn" onclick="toggleAllStaffSpecialties(true)">☑️ تحديد التخصصات الخمسة</button>
+              <button type="button" class="quick-chip-btn" onclick="toggleAllStaffSpecialties(false)">☐ إلغاء التحديد</button>
+            </div>
+            <div id="stfSpecialtiesBox" class="checkbox-row"></div>
+            <div class="row-btns">
+              <button class="green" type="button" onclick="saveStaff()">💾 حفظ الموظف</button>
+              <button class="gray" type="button" onclick="clearStaffForm()">🔄 تفريغ الحقول</button>
+            </div>
+            <p id="stfError" class="error-text"></p>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sstf-workspace" data-active="false">
+          <div class="card blue" id="specialistWorkspaceCard">
+            <h2>🧑‍⚕️ ملف حالات وجلسات كل أخصائي (عرض مخصص)</h2>
+            <p class="muted-text">اختر أي أخصائي لعرض الحالات الموزعة عليه وجلساته ومواعيده الخاصة فقط مع إمكانية طباعة وفتح كل حالة مباشرة.</p>
+            <label for="specialistFocusSelect">اختر الأخصائي لعرض ملفه الخاص</label>
+            <select id="specialistFocusSelect" onchange="renderSpecialistWorkspace(this.value)"></select>
+            <div id="specialistWorkspaceContent" style="margin-top:10px"></div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sstf-list" data-active="true">
+          <div class="card blue">
+            <div class="section-head-row">
+              <h2>📋 قائمة موظفي المركز - <span id="staffCount">0</span> موظف</h2>
+              <button class="small blue" type="button" onclick="restoreOfficialStaffRoster()">👥 استعادة / دمج طاقم العمل الرسمي (25)</button>
+            </div>
+            <div class="grid">
+              <div><input id="searchStaff" placeholder="🔍 ابحث بالاسم أو التخصص أو المركز أو الرقم القومي..." oninput="renderStaff()" /></div>
+              <div>
+                <select id="filterStaffBranch" onchange="renderStaff()">
+                  <option value="">كل الفروع</option>
+                  <option value="الابعاديه">الابعاديه</option>
+                  <option value="ايتاى البارود">ايتاى البارود</option>
+                  <option value="بريم">بريم</option>
+                  <option value="رشيد">رشيد</option>
+                  <option value="الإدارة المركزية">الإدارة المركزية</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+              </div>
+            </div>
+            <div id="staffList" class="cards-grid-compact"></div>
+            <div class="row-btns" style="margin-top:8px">
+              <button class="small green" type="button" onclick="exportStaffExcel()">📦 تصدير قائمة الموظفين Excel</button>
+            </div>
+          </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب 5: التقارير الدورية والشاملة ===== -->
+        <section id="sec-reports" style="display:none">
+          <div class="card green">
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="srep-builder" onclick="showSectionSubTab('sec-reports','srep-builder')" class="active">📊 التقارير الدورية والشاملة</button>
+              <button type="button" data-subtab="srep-case" onclick="showSectionSubTab('sec-reports','srep-case')">👁️ معاينة وطباعة ملف الحالة</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="srep-builder" data-active="true">
+          <div class="card green">
+            <h2>📊 تقارير دورية وشاملة (يومي / أسبوعي / شهري / سنوي)</h2>
+            <div class="grid">
+              <div>
+                <label for="reportType">نوع التقرير</label>
+                <select id="reportType" onchange="generateReport()">
+                  <option value="summary">تقرير ملخص شامل</option>
+                  <option value="detailedCases">تقرير جدول الحالات التفصيلي (حسب الأعمدة)</option>
+                  <option value="allBranchesConsolidated">تقرير مجمع لكافة الفروع الأربعة</option>
+                  <option value="branchSingle">تقرير خاص بفرع محدد</option>
+                  <option value="byStatus">تقرير حسب طبيعة الحالة</option>
+                  <option value="byBranch">تقرير حسب الفرع</option>
+                  <option value="byDiag">تقرير حسب التشخيص</option>
+                  <option value="sessionsBySpecialist">تقرير عدد الجلسات والحالات لكل أخصائي</option>
+                  <option value="sessionsByBranch">تقرير عدد الجلسات والحالات لكل فرع</option>
+                  <option value="sessionsAllBranchesTotal">التقرير الإجمالي للجلسات والحالات (كل الفروع)</option>
+                  <option value="schedules">تقرير جدول المواعيد</option>
+                  <option value="staff">تقرير موظفي المركز</option>
+                  <option value="event">تقرير مناسبة محددة</option>
+                  <option value="case">تقرير حالة واحدة</option>
+                </select>
+              </div>
+              <div>
+                <label for="reportBranch">اختر الفرع - لو تقرير فرع محدد</label>
+                <select id="reportBranch" onchange="generateReport()">
+                  <option value="الابعاديه">الابعاديه</option>
+                  <option value="ايتاى البارود">ايتاى البارود</option>
+                  <option value="بريم">بريم</option>
+                  <option value="رشيد">رشيد</option>
+                  <option value="الإدارة المركزية">الإدارة المركزية</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid">
+              <div>
+                <label for="reportPeriodType">الفترة الزمنية للتقرير</label>
+                <select id="reportPeriodType" onchange="toggleReportPeriodInputs()">
+                  <option value="all">جميع الفترات (تراكمي شامل)</option>
+                  <option value="daily">تقرير يومي</option>
+                  <option value="weekly">تقرير أسبوعي (7 أيام)</option>
+                  <option value="monthly">تقرير شهري</option>
+                  <option value="yearly">تقرير سنوي</option>
+                  <option value="custom">فترة مخصصة من - إلى</option>
+                </select>
+              </div>
+              <div>
+                <label for="reportPeriodDate">التاريخ المرجعي / بداية الفترة</label>
+                <input id="reportPeriodDate" type="date" onchange="generateReport()" />
+              </div>
+            </div>
+            <div id="reportPeriodEndWrap" style="display:none">
+              <label for="reportPeriodEndDate">نهاية الفترة المخصصة</label>
+              <input id="reportPeriodEndDate" type="date" onchange="generateReport()" />
+            </div>
+
+            <div class="grid">
+              <div><label for="reportEvent">اختر المناسبة - لو تقرير مناسبة</label><select id="reportEvent" onchange="generateReport()"></select></div>
+              <div><label for="reportCase">اختر الحالة - لو تقرير حالة</label><select id="reportCase" onchange="generateReport()"></select></div>
+            </div>
+
+            <div class="section-head-row" style="margin-top:8px">
+              <label style="margin:0">تحكم ذكي في الأعمدة والبيانات الظاهرة بالتقرير والتصدير:</label>
+              <div class="row-btns compact-row">
+                <button type="button" class="small green" onclick="toggleAllReportColumns(true)">☑️ تحديد كل الأعمدة</button>
+                <button type="button" class="small gray" onclick="toggleAllReportColumns(false)">☐ إلغاء الكل</button>
+              </div>
+            </div>
+            <div class="checkbox-row" id="reportColumnsBox" style="margin-top:6px">
+              <label><input type="checkbox" checked onchange="generateReport()" id="colCode" /> الكود</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colName" /> الاسم</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colNational" /> الرقم القومي</label>
+              <label><input type="checkbox" onchange="generateReport()" id="colBirth" /> تاريخ الميلاد</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colGender" /> النوع</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colAge" /> السن</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colGuardian" /> ولي الأمر</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colPhone" /> الهاتف</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colBranch" /> الفرع</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colStatus" /> طبيعة الحالة</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="colDiag" /> التشخيص</label>
+            </div>
+
+            <label>بنود اختيارية إضافية في التقرير - علم على اللي عايزه يظهر</label>
+            <div class="checkbox-row" id="reportOptions">
+              <label><input type="checkbox" checked onchange="generateReport()" id="optServices" /> الخدمات</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="optFollow" /> المتابعة والتقدم</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="optEvents" /> المناسبات</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="optGifts" /> الهدايا والوجبات</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="optCustom" /> الحقول المخصصة</label>
+              <label><input type="checkbox" checked onchange="generateReport()" id="optNotes" /> الملاحظات</label>
+            </div>
+
+            <div class="preview-box" id="reportPreview"></div>
+            <div class="row-btns">
+              <button class="small purple" type="button" onclick="saveCurrentReportToArchive()">💾 حفظ التقرير في السجل</button>
+              <button class="small green" type="button" onclick="exportReportExcel()">📦 تصدير التقرير Excel</button>
+              <button class="small blue" type="button" onclick="exportReportWord()">📄 تصدير التقرير Word</button>
+              <button class="small orange" type="button" onclick="printReport()">🖨️ طباعة / PDF</button>
+              <button class="small" type="button" onclick="copyReport()">📋 نسخ التقرير</button>
+            </div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="srep-case" data-active="false">
+          <div class="card green">
+            <h2>👁️ معاينة ملف الحالة قبل الطباعة</h2>
+            <div class="preview-box" id="casePreviewBox">اضغط "عرض كامل" على أي حالة لتظهر معاينتها هنا.</div>
+            <button class="blue" type="button" onclick="printCasePreview()">🖨️ طباعة معاينة الحالة</button>
+          </div>
+          </div>
+        </section>
+
+        <!-- ===== قسم سجل الحفظ المتكامل (التقارير + الحالات + الموظفين + التصدير والاستيراد) ===== -->
+        <section id="sec-archive" style="display:none">
+          <div class="card teal">
+            <div class="section-head-row">
+              <h2>🗂️ سجل الحفظ المتكامل (Archive & History Log)</h2>
+              <button class="small blue" type="button" onclick="exportSectionData('archive','json')">💾 تصدير السجل JSON</button>
+            </div>
+            <p class="muted-text">يحتفظ بسجل كامل ومستقل للتقارير المحفوظة، وسجل حفظ وتعديل الحالات، وسجل حفظ وتحديث الموظفين، وسجل عمليات التصدير والاستيراد.</p>
+
+            <div class="tabs-inner subtab-bar">
+              <button type="button" onclick="showArchiveSubTab('arch-reports')" id="btn-arch-reports" class="active">📄 سجل التقارير (<span id="archReportsCount">0</span>)</button>
+              <button type="button" onclick="showArchiveSubTab('arch-cases')" id="btn-arch-cases">📁 سجل الحالات (<span id="archCasesCount">0</span>)</button>
+              <button type="button" onclick="showArchiveSubTab('arch-staff')" id="btn-arch-staff">👥 سجل الموظفين (<span id="archStaffCount">0</span>)</button>
+              <button type="button" onclick="showArchiveSubTab('arch-exports')" id="btn-arch-exports">📦 التصدير والاستيراد (<span id="archExportsCount">0</span>)</button>
+            </div>
+
+            <input id="searchArchive" placeholder="🔍 ابحث في السجل المختار (عنوان / اسم / كود / اسم ملف)..." oninput="renderArchiveModule()" />
+            <div id="archiveContentArea"></div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب: مركز توليد النسخ (مقيد بصلاحية المطور أسامة الصماد فقط + منع إعادة الاستنساخ) ===== -->
+        <section id="sec-generator" style="display:none">
+          <div id="generatorAccessLockNotice" class="card locked-banner-box" style="display:none"></div>
+
+          <div id="devOwnerAuthPanel" class="card dev-auth-gate-card">
+            <div class="section-head-row">
+              <h2>🔐 بوابة الصلاحية الحصرية للمطور (أسامة الصماد)</h2>
+              <span id="devOwnerAuthStatusBadge" class="badge badge-yellow">🔒 مقفل</span>
+            </div>
+            <p id="devOwnerAuthHint" class="muted-text">الوصول إلى مركز توليد النسخ أو إرسالها محصور حصرياً للمطور أسامة الصماد. كل نسخة مُصدّرة لفرع أو للإدارة أو كتجربة تُغلق ضد إعادة الاستنساخ تلقائياً.</p>
+            <div id="devOwnerAuthInputsWrap" class="grid">
+              <div>
+                <label for="devOwnerNameInput">اسم المطور المعتمد *</label>
+                <input id="devOwnerNameInput" placeholder="اكتب: أسامة الصماد" autocomplete="off" />
+              </div>
+              <div>
+                <label for="devOwnerPassInput">الرمز السري الخاص بالمطور *</label>
+                <input id="devOwnerPassInput" type="password" placeholder="أدخل الرمز السري للمطور (4 أحرف فأكثر)" autocomplete="current-password" />
+              </div>
+            </div>
+            <div class="row-btns" style="margin-top:8px">
+              <button type="button" class="purple" id="devOwnerVerifyBtn" onclick="verifyDeveloperOwnerAccess()">🔓 تحقق وفتح مركز التوليد</button>
+              <button type="button" class="small gray" id="devOwnerLockBtn" onclick="lockDeveloperOwnerSession()" style="display:none">🔒 قفل الجلسة فوراً</button>
+            </div>
+            <p id="devOwnerAuthError" class="error-text"></p>
+          </div>
+
+          <div id="generatorWorkspaceWrap">
+            <div class="card purple">
+              <div class="tabs-inner subtab-bar">
+                <button type="button" data-subtab="sgen-builder" onclick="showSectionSubTab('sec-generator','sgen-builder')" class="active">🏭 توليد وإرسال نسخة مخصصة</button>
+                <button type="button" data-subtab="sgen-saved" onclick="showSectionSubTab('sec-generator','sgen-saved')">🗂️ النسخ المولدة المحفوظة</button>
+              </div>
+            </div>
+
+            <div class="section-subpanel" data-subtab="sgen-builder" data-active="true">
+              <div class="card purple">
+                <h2>🏭 مركز توليد النسخ المخصصة (مفعّلة مسبقاً ومحمية ضد إعادة الاستنساخ)</h2>
+                <p class="muted-text">اختر فرعاً أو نوع نسخة جاهزة لتوليدها، تحميلها كملف مستقل جاهز للتشغيل، نسخ رابطها المباشر، أو إرسالها مباشرة. النسخ المولدة تفتح تلقائياً بدون كلمة مرور ولا تسمح بإعادة التوليد أو الاستنساخ.</p>
+
+                <div class="preset-chip-group">
+                  <div class="preset-chip-row">
+                    <span class="muted-text" style="font-size:12px;margin:0">🏢 قوالب الفروع المباشرة:</span>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('branch','الابعاديه')">🏢 الابعاديه</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('branch','ايتاى البارود')">🏢 ايتاى البارود</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('branch','رشيد')">🏢 رشيد</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('branch','بريم')">🏢 بريم</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('branch','أخرى')">➕ أخرى (فرع مخصص)</button>
+                  </div>
+                  <div class="preset-chip-row">
+                    <span class="muted-text" style="font-size:12px;margin:0">🏛️ قوالب الإدارة والنسخ المتخصصة:</span>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('trial')">🧪 نسخة تجريبية</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('developer')">🛠️ نسخة المطور</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('central_mohamed_salah')">🏛️ نسخة محمد صلاح (الإدارة المركزية)</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('central_nesreen_riad')">🏛️ نسخة نسرين رياض (الإدارة المركزية)</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('central')">🏛️ الإدارة المركزية العامة</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('reports')">📊 التقارير والبيانات</button>
+                    <button type="button" class="quick-chip-btn" onclick="selectGeneratorPreset('field')">🎒 التشغيل الميداني</button>
+                  </div>
+                </div>
+
+                <div class="grid">
+                  <div>
+                    <label for="genEditionType">نوع النسخة المطلوب توليدها *</label>
+                    <select id="genEditionType" onchange="updateGeneratorBranchVisibility()">
+                      <option value="branch">نسخة فرع محدد (الابعاديه / ايتاى البارود / رشيد / بريم / أخرى)</option>
+                      <option value="trial">نسخة تجريبية (معاينة وفحص تشغيلي)</option>
+                      <option value="developer">نسخة المطور الشاملة (أسامة الصماد فقط)</option>
+                      <option value="central_mohamed_salah">نسخة محمد صلاح من الإدارة المركزية</option>
+                      <option value="central_nesreen_riad">نسخة نسرين رياض من الإدارة المركزية</option>
+                      <option value="central">نسخة الإدارة المركزية (جميع الفروع)</option>
+                      <option value="reports">نسخة التقارير والبيانات (إحصائيات وتصدير)</option>
+                      <option value="field">نسخة تشغيل ميداني (مناسبات وتوزيع)</option>
+                    </select>
+                  </div>
+                  <div id="genBranchWrap">
+                    <label for="genBranch">الفرع المستهدف *</label>
+                    <select id="genBranch" onchange="updateGeneratorBranchVisibility()">
+                      <option value="الابعاديه">الابعاديه</option>
+                      <option value="ايتاى البارود">ايتاى البارود</option>
+                      <option value="رشيد">رشيد</option>
+                      <option value="بريم">بريم</option>
+                      <option value="أخرى">أخرى (تحديد اسم فرع)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="genCustomBranchWrap" style="display:none;margin-top:8px">
+                  <label for="genCustomBranchName">اسم الفرع المخصص (عند اختيار أخرى) *</label>
+                  <input id="genCustomBranchName" placeholder="اكتب اسم الفرع الجديد أو الجهة المستهدفة..." />
+                </div>
+
+                <div class="grid">
+                  <div>
+                    <label for="genTitle">اسم النسخة التعريفي</label>
+                    <input id="genTitle" placeholder="مثال: نسخة فرع الابعاديه - 2026" />
+                  </div>
+                  <div>
+                    <label for="genStartTab">شاشة البدء التلقائية عند الفتح</label>
+                    <select id="genStartTab">
+                      <option value="auto">تلقائي حسب نوع النسخة</option>
+                      <option value="sec-today">جلسات اليوم والتنبيهات</option>
+                      <option value="sec-case">ملفات الحالات</option>
+                      <option value="sec-central">الإدارة المركزية</option>
+                      <option value="sec-events">المناسبات والتوزيع</option>
+                      <option value="sec-schedules">جداول المواعيد</option>
+                      <option value="sec-reports">التقارير والبيانات</option>
+                      <option value="sec-developer">نسخة المطور</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid">
+                  <div>
+                    <label for="genCloudUrl">رابط السحابة التلقائي (Firebase DB URL - اختياري)</label>
+                    <input id="genCloudUrl" placeholder="يستخدم إعداد السحابة الحالي تلقائياً إن ترك فارغاً" />
+                  </div>
+                  <div>
+                    <label for="genCloudNode">مسار السحابة (Node Path)</label>
+                    <input id="genCloudNode" placeholder="qaderoon_beheira_2026" />
+                  </div>
+                </div>
+
+                <div class="checkbox-row" style="margin:8px 0">
+                  <label><input type="checkbox" id="genAutoLogin" checked disabled /> مفعّلة مسبقاً (فتح مباشر دون باسورد)</label>
+                  <label><input type="checkbox" id="genAutoCloud" checked /> تفعيل الربط والمزامنة السحابية تلقائياً عند الفتح</label>
+                  <label><input type="checkbox" id="genLockBranch" checked /> تثبيت وعزل بيانات الفرع في نسخة الفرع فقط</label>
+                  <label><input type="checkbox" id="genAntiCloneLock" checked disabled /> إغلاق النسخة المولدة ضد إعادة التوليد أو الاستنساخ</label>
+                </div>
+
+                <div class="row-btns">
+                  <button class="purple" type="button" onclick="generateEditionBuild('launch')">🚀 توليد وتشغيل النسخة الآن</button>
+                  <button class="blue" type="button" onclick="generateEditionBuild('copyLink')">🔗 توليد ونسخ رابط الدخول التلقائي</button>
+                  <button class="green" type="button" onclick="generateEditionBuild('downloadHtml')">📥 تحميل نسخة مستقلة جاهزة (HTML)</button>
+                  <button class="teal" type="button" onclick="generateEditionBuild('whatsapp')">📤 إرسال النسخة مباشرة (واتساب / مشاركة)</button>
+                  <button class="orange" type="button" onclick="generateEditionBuild('downloadJson')">💾 تصدير تهيئة النسخة (JSON)</button>
+                  <button class="gray" type="button" onclick="resetToDefaultEdition()">🔄 استعادة الوضع الافتراضي</button>
+                </div>
+                <div id="generatorResultBox" class="info-box" style="margin-top:10px;display:none"></div>
+              </div>
+            </div>
+
+            <div class="section-subpanel" data-subtab="sgen-saved" data-active="false">
+              <div class="card purple">
+                <h2>🗂️ النسخ المولدة المحفوظة (<span id="generatedBuildsCount">0</span>)</h2>
+                <div id="generatedBuildsList" class="cards-grid-compact"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب: نسخة خاصة بالمطور ===== -->
+        <section id="sec-developer" style="display:none">
+          <div class="card dark-border">
+            <div class="section-head-row">
+              <h2>🛠️ نسخة المطور</h2>
+              <button class="small gray" type="button" onclick="refreshDeveloperPanel()">🔄 تحديث الفحص</button>
+            </div>
+            <div class="stat tabular-nums" id="devSystemStats" style="margin-bottom:10px"></div>
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="sdev-cloud" onclick="showSectionSubTab('sec-developer','sdev-cloud')" class="active">☁️ السحابة والمزامنة</button>
+              <button type="button" data-subtab="sdev-audit" onclick="showSectionSubTab('sec-developer','sdev-audit')">🩺 فحص سلامة البيانات</button>
+              <button type="button" data-subtab="sdev-json" onclick="showSectionSubTab('sec-developer','sdev-json')">📄 بنية البيانات JSON</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sdev-cloud" data-active="true">
+            <div class="card dark-border">
+              <h3>☁️ حالة الربط السحابي وقائمة الانتظار</h3>
+              <div id="devCloudSummary" class="info-box"></div>
+              <div class="row-btns">
+                <button class="small green" type="button" onclick="checkFirebaseReadiness(true)">🔍 فحص جاهزية Firebase عملياً</button>
+                <button class="small dark" type="button" onclick="openCloudModal()">⚙️ تعديل إعدادات السحابة</button>
+                <button class="small blue" type="button" onclick="syncNowCloud(true)">☁️ دفع البيانات للسحابة</button>
+                <button class="small orange" type="button" onclick="pullFromCloud()">⬇️ سحب من السحابة</button>
+                <button class="small purple" type="button" onclick="openCloudMaintenanceModal()">🛠️ صيانة السحابة</button>
+                <button class="small gray" type="button" onclick="resetPendingSync()">🧹 تصفير عداد المعلق</button>
+              </div>
+              <div id="devQuotaMonitorPanel" style="margin-top:12px"></div>
+              <div class="section-head-row" style="margin-top:12px">
+                <h4 style="margin:0">📋 سجل الأخطاء المبسط وحالة طابور العمليات</h4>
+                <button class="small gray" type="button" onclick="clearErrorLogUI()">🧹 مسح سجل الأخطاء</button>
+              </div>
+              <div id="devErrorLogPanel" style="margin-top:8px"></div>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sdev-audit" data-active="false">
+            <div class="card dark-border">
+              <h3>🩺 فحص سلامة البيانات (Data Integrity Audit)</h3>
+              <div id="devIntegrityReport" class="info-box"></div>
+              <div class="row-btns">
+                <button class="small green" type="button" onclick="normalizeLegacyBranches()">🔧 توحيد أسماء الفروع الأربعة</button>
+                <button class="small blue" type="button" onclick="exportAllJSON()">💾 نسخة احتياطية JSON كاملة</button>
+                <button class="small purple" type="button" onclick="showMainTab('sec-generator')">🏭 فتح مركز توليد النسخ</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sdev-json" data-active="false">
+            <div class="card dark-border">
+              <h3>📄 معاينة حية لبنية البيانات (Developer JSON Inspector)</h3>
+              <pre id="devJsonPreview" class="dev-pre"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب 6: الإعدادات الشاملة والتصدير والاستيراد والسحابة ===== -->
+        <section id="sec-export" style="display:none">
+          <div class="card">
+            <div class="tabs-inner subtab-bar">
+              <button type="button" data-subtab="sexp-io" onclick="showSectionSubTab('sec-export','sexp-io')" class="active">💾 التصدير والاستيراد</button>
+              <button type="button" data-subtab="sexp-branches" onclick="showSectionSubTab('sec-export','sexp-branches')">🏢 إدارة الفروع</button>
+              <button type="button" data-subtab="sexp-theme" onclick="showSectionSubTab('sec-export','sexp-theme')">🎨 تخصيص المظهر</button>
+              <button type="button" data-subtab="sexp-hours" onclick="showSectionSubTab('sec-export','sexp-hours')">🕒 مواعيد العمل الرسمية</button>
+              <button type="button" data-subtab="sexp-system" onclick="showSectionSubTab('sec-export','sexp-system')">⚙️ السحابة والإعدادات العامة</button>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sexp-io" data-active="true">
+          <div class="card">
+            <h2>💾 التصدير والاستيراد المرن (كل البيانات أو أقسام محددة)</h2>
+            <label>استيراد ملف JSON - استرجاع كل البيانات</label>
+            <input type="file" id="importJSON" accept=".json,application/json" onchange="importJSON(event)" class="sr-only-file" />
+            <button class="blue" type="button" onclick="triggerFileImport('importJSON')">📥 استيراد JSON</button>
+
+            <label>استيراد ملف Excel - حالات</label>
+            <input type="file" id="importExcel" accept=".xlsx,.xls,.csv,text/csv" onchange="importExcel(event)" class="sr-only-file" />
+            <button class="green" type="button" onclick="triggerFileImport('importExcel')">📥 استيراد Excel</button>
+            <div id="excelImportProgressWrap" class="import-progress-box" style="display:none">
+              <div class="import-progress-head">
+                <b>⏳ تقدم الاستيراد المجمع بالخلفية (50 صف / دفعة)</b>
+                <span id="excelImportProgressPct" class="badge badge-blue">0%</span>
+              </div>
+              <div class="import-progress-track">
+                <div id="excelImportProgressBar" class="import-progress-fill" style="width:0%"></div>
+              </div>
+              <div id="excelImportProgressDetails" class="muted-text" style="margin:4px 0 0;font-size:12px">جاهز للمعالجة...</div>
+            </div>
+
+            <h3>تصدير النظام بالكامل:</h3>
+            <div class="row-btns">
+              <button class="small green" type="button" onclick="exportAllExcel()">📦 تصدير الكل Excel</button>
+              <button class="small blue" type="button" onclick="exportAllWord()">📄 تصدير الكل Word</button>
+              <button class="small orange" type="button" onclick="exportAllJSON()">💾 تصدير الكل JSON</button>
+              <button class="small" type="button" onclick="printAll()">🖨️ طباعة الكل / PDF</button>
+            </div>
+
+            <h3>تصدير قسم محدد بمرونة:</h3>
+            <div class="row-btns">
+              <button class="small green" type="button" onclick="exportSectionData('cases','excel')">📁 الحالات (Excel)</button>
+              <button class="small blue" type="button" onclick="exportSectionData('cases','word')">📁 الحالات (Word)</button>
+              <button class="small green" type="button" onclick="exportSectionData('staff','excel')">👥 الموظفون (Excel)</button>
+              <button class="small blue" type="button" onclick="exportSectionData('schedules','excel')">🗓️ المواعيد (Excel)</button>
+              <button class="small purple" type="button" onclick="exportSectionData('events','excel')">🎉 المناسبات (Excel)</button>
+              <button class="small orange" type="button" onclick="exportSectionData('archive','json')">🗂️ سجل الحفظ (JSON)</button>
+            </div>
+            <div id="importLog" class="info-box" style="margin-top:10px">جاهز لاستيراد وتصدير البيانات بصيغ JSON / Excel / Word / PDF — يتم إظهار اسم الملف ومكان الحفظ على الجهاز عند كل عملية.</div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sexp-branches" data-active="false">
+          <div class="card teal">
+            <h2>🏢 إدارة الفروع (إضافة فرع / تعديل / حذف الفروع الإضافية)</h2>
+            <p class="muted-text">الفروع الأربعة الرسمية محمية (الابعاديه، ايتاى البارود، بريم، رشيد) ويمكن إضافة أي فرع أو وحدة جديدة وحذفها عند الحاجة.</p>
+            <div class="grid">
+              <div><input id="newBranchNameInput" placeholder="اكتب اسم الفرع الجديد..." /></div>
+              <div><button class="green" type="button" onclick="addCustomBranch()">➕ إضافة فرع جديد</button></div>
+            </div>
+            <div id="settingsBranchesList" class="cards-grid-compact"></div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sexp-theme" data-active="false">
+          <div class="card purple">
+            <h2>🎨 تخصيص المظهر والتصميم (Design & Theme Engine)</h2>
+            <p class="muted-text">تحكم ذكي في ألوان النظام، الوضع النهاري/الليلي، كثافة العرض، حجم الخط، وشكل البطاقات مع تطبيق فوري وحفظ تلقائي.</p>
+            <div class="grid">
+              <div>
+                <label for="themePresetSelect">القالب الجاهز (Preset)</label>
+                <select id="themePresetSelect" onchange="selectThemePreset(this.value)">
+                  <option value="clinical-teal">التيل المؤسسي (الافتراضي)</option>
+                  <option value="royal-navy">الأزرق القيادي الداكن</option>
+                  <option value="warm-sand">الدافئ الهادئ (مريح للعين)</option>
+                  <option value="emerald-gov">الأخضر الحكومي الرسمي</option>
+                </select>
+              </div>
+              <div>
+                <label for="themeModeSelect">وضع الإضاءة</label>
+                <select id="themeModeSelect" onchange="previewThemeFromUI()">
+                  <option value="light">☀️ الوضع النهاري</option>
+                  <option value="dark">🌙 الوضع الليلي</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="themePrimaryColor">اللون الرئيسي للنظام</label>
+                <input id="themePrimaryColor" type="color" value="#0f766e" oninput="previewThemeFromUI()" />
+              </div>
+              <div>
+                <label for="themeAccentColor">اللون الثانوي (التركيز)</label>
+                <input id="themeAccentColor" type="color" value="#2563eb" oninput="previewThemeFromUI()" />
+              </div>
+            </div>
+            <div class="grid">
+              <div>
+                <label for="themeDensitySelect">كثافة العرض والمسافات</label>
+                <select id="themeDensitySelect" onchange="previewThemeFromUI()">
+                  <option value="comfortable">مريح (قياسي)</option>
+                  <option value="compact">مكثف (عرض أكبر للجداول)</option>
+                  <option value="spacious">واسع (مناسب للشاشات الكبيرة)</option>
+                </select>
+              </div>
+              <div>
+                <label for="themeFontSizeSelect">حجم الخط الأساسي</label>
+                <select id="themeFontSizeSelect" onchange="previewThemeFromUI()">
+                  <option value="sm">صغير (14px)</option>
+                  <option value="md">متوسط (15px)</option>
+                  <option value="lg">كبير (16.5px)</option>
+                </select>
+              </div>
+              <div>
+                <label for="themeRadiusSelect">زوايا البطاقات والأزرار</label>
+                <select id="themeRadiusSelect" onchange="previewThemeFromUI()">
+                  <option value="sharp">حادة (6px)</option>
+                  <option value="rounded">متناسقة (12px)</option>
+                  <option value="soft">ناعمة (18px)</option>
+                </select>
+              </div>
+            </div>
+            <div class="row-btns">
+              <button type="button" class="purple" onclick="saveThemeConfig()">💾 حفظ تهيئة التصميم</button>
+              <button type="button" class="gray" onclick="resetThemeConfig()">🔄 استعادة المظهر الافتراضي</button>
+            </div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sexp-hours" data-active="false">
+          <div class="card teal">
+            <h2>🕒 مواعيد العمل الرسمية (للمنظومة والفروع)</h2>
+            <p class="muted-text">تحديد أيام وساعات العمل الرسمية ومدة الجلسة الافتراضية على مستوى النظام أو لكل فرع، ويتم التحقق منها تلقائياً عند جدولة المواعيد.</p>
+            <label for="whScopeBranch">نطاق الإعداد (عام أم فرع محدد)</label>
+            <select id="whScopeBranch" onchange="loadWorkHoursUI()"></select>
+            <label style="margin-top:8px">أيام العمل الرسمية</label>
+            <div id="whDaysBox" class="checkbox-row"></div>
+            <div class="grid">
+              <div><label for="whStartTime">بداية الدوام الرسمي</label><input id="whStartTime" type="time" value="09:00" /></div>
+              <div><label for="whEndTime">نهاية الدوام الرسمي</label><input id="whEndTime" type="time" value="15:00" /></div>
+              <div><label for="whSlotMinutes">مدة الجلسة الافتراضية (دقيقة)</label><input id="whSlotMinutes" type="number" min="15" max="180" step="5" value="45" /></div>
+              <div><label for="whShiftLabel">وصف الشفت / الفترة</label><input id="whShiftLabel" placeholder="مثال: صباحي 9 ص : 3 م" /></div>
+            </div>
+            <div class="row-btns">
+              <button type="button" class="green" onclick="saveWorkHoursConfig()">💾 حفظ مواعيد العمل الرسمية</button>
+              <button type="button" class="blue" onclick="applyWorkHoursToUnsetStaff()">👥 تطبيق على الموظفين دون شفت مسجل</button>
+              <button type="button" class="gray" onclick="resetWorkHoursConfig()">🔄 إعادة ضبط الافتراضي</button>
+            </div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sexp-system" data-active="false">
+          <div class="card teal">
+            <h2>☁️ حالة وفحص إعدادات Firebase والمزامنة السحابية</h2>
+            <div id="firebaseReadinessPanel" class="info-box" style="margin-bottom:10px"></div>
+            <label class="inline-check">
+              <input type="checkbox" id="sysCloudEnabled" /> تفعيل المزامنة السحابية التلقائية عبر Firebase
+            </label>
+            <div class="grid">
+              <div>
+                <label for="sysFbDbUrl">رابط قاعدة بيانات Firebase (Database URL)</label>
+                <input id="sysFbDbUrl" placeholder="https://project-id-default-rtdb.firebaseio.com" />
+              </div>
+              <div>
+                <label for="sysFbNodePath">مسار المزامنة (Node Path)</label>
+                <input id="sysFbNodePath" value="qaderoon_beheira_2026" placeholder="qaderoon_beheira_2026" />
+              </div>
+            </div>
+            <label for="sysFbApiKey">مفتاح الربط / Auth Token (اختياري)</label>
+            <input id="sysFbApiKey" placeholder="اختياري — اتركه فارغاً إن لم يكن مطلوباً" />
+            <div class="row-btns" style="margin-top:8px">
+              <button class="purple" type="button" onclick="checkFirebaseReadiness(true)">🔍 فحص جاهزية Firebase الآن</button>
+              <button class="green" type="button" onclick="saveCloudConfigFromPanel()">💾 حفظ إعدادات Firebase</button>
+              <button class="dark" type="button" onclick="openCloudModal()">⚙️ نافذة المزامنة الكاملة</button>
+              <button class="orange" type="button" onclick="openCloudMaintenanceModal()">🛠️ صيانة السحابة</button>
+            </div>
+            <div id="sysCloudQuotaPanel" style="margin-top:12px"></div>
+          </div>
+
+          <div class="card">
+            <h2>⚙️ الإعدادات العامة والتنبيهات وعزل الفروع</h2>
+            <label class="inline-check"><input type="checkbox" id="autoDedup" checked /> منع تكرار الرقم القومي</label>
+            <label class="inline-check"><input type="checkbox" id="autoValidate" checked /> التحقق: قومي 14 رقم - موبايل 11 رقم يبدأ بـ 01</label>
+            <label class="inline-check"><input type="checkbox" id="autoSaveCheck" checked /> حفظ تلقائي ومزامنة تلقائية</label>
+            <label class="inline-check"><input type="checkbox" id="setBranchIsolation" checked /> تفعيل عزل بيانات الفرع في نسخ الفروع (يعرض بيانات الفرع فقط)</label>
+            <label class="inline-check"><input type="checkbox" id="setShowIncomplete" checked /> تفعيل تنبيهات استكمال البيانات الناقصة تلقائياً</label>
+            <label class="inline-check"><input type="checkbox" id="setNotifyOnSave" checked /> إظهار إشعار "تم الحفظ بنجاح" مع مكان الحفظ بعد كل عملية</label>
+            <label class="inline-check"><input type="checkbox" id="setEnforceConflicts" checked /> منع تعارض وحجز طفلين في نفس التوقيت لنفس الأخصائي تلقائياً</label>
+            <label class="inline-check"><input type="checkbox" id="setWorkHoursWarn" checked /> التنبيه الذكي عند الجدولة خارج مواعيد أو أيام العمل الرسمية</label>
+
+            <div class="row-btns" style="margin-top:8px">
+              <button class="green" type="button" onclick="saveGeneralSettings()">💾 حفظ إعدادات النظام</button>
+              <button class="blue" type="button" onclick="showMainTab('sec-archive')">🗂️ فتح سجل الحفظ والأرشيف</button>
+            </div>
+
+            <h3>⚡ إدارة سريعة للحالات والأخصائيين</h3>
+            <div class="row-btns">
+              <button class="small blue" type="button" onclick="showMainTab('sec-case');clearCaseForm(true)">➕ إضافة / تعديل حالة</button>
+              <button class="small purple" type="button" onclick="showMainTab('sec-staff');clearStaffForm()">👥 إضافة / تعديل أخصائي</button>
+              <button class="small teal" type="button" onclick="showMainTab('sec-today')">📅 جلسات اليوم والتنبيهات</button>
+              <button class="small green" type="button" onclick="restoreOfficialStaffRoster()">👥 استعادة طاقم العمل الرسمي (25)</button>
+            </div>
+
+            <div class="row-btns" style="margin-top:10px">
+              <button class="red" type="button" onclick="clearAllData()">🗑️ مسح كل البيانات</button>
+              <button class="blue" type="button" onclick="loadDemo()">🧪 تحميل بيانات تجريبية كاملة</button>
+            </div>
+          </div>
+          </div>
+        </section>
+
+        <!-- حقوق الملكية (سطران منسقان مضغوطان بدون قص) -->
+        <footer class="copyright-box" aria-label="kadroon - البحيره | تصميم وتطوير أسامه الصماد 01069579757">
+          <div class="copyright-line copyright-brand">kadroon - البحيره</div>
+          <div class="copyright-line copyright-author">تصميم وتطوير أسامه الصماد 01069579757</div>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <!-- منطقة الطباعة المخصصة -->
+  <div id="printArea" aria-hidden="true"></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">تم</div>
+
+  <!-- نافذة عرض التفاصيل المنبثقة -->
+  <div class="modal" id="modalCase" role="dialog" aria-modal="true" aria-labelledby="modalDetailTitle" onclick="if(event.target===this) closeModal('modalCase')">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="modalDetailTitle">📁 التفاصيل الكاملة</h2>
+        <button class="small red" type="button" onclick="closeModal('modalCase')">✕ إغلاق</button>
+      </div>
+      <div id="modalCaseContent" class="modal-body-content"></div>
+      <div class="row-btns" id="modalCaseActions" style="margin-top:12px">
+        <button class="small" id="modalEditBtn" type="button" onclick="triggerModalEdit()">✏️ تعديل</button>
+        <button class="small teal" id="modalCallBtn" type="button" onclick="triggerModalCall()">📞 اتصال</button>
+        <button class="small green" type="button" onclick="whatsappModalCase()">💬 واتساب</button>
+        <button class="small blue" type="button" onclick="printModalCase()">🖨️ طباعة</button>
+        <button class="small orange" type="button" onclick="copyModalCase()">📋 نسخ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة إعدادات السحابة Firebase -->
+  <div class="modal" id="modalCloud" role="dialog" aria-modal="true" aria-labelledby="modalCloudTitle" onclick="if(event.target===this) closeModal('modalCloud')">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="modalCloudTitle">☁️ إعدادات Firebase والمزامنة السحابية</h2>
+        <button class="small red" type="button" onclick="closeModal('modalCloud')">✕ إغلاق</button>
+      </div>
+      <div id="cloudReadinessBox" class="info-box" style="margin-bottom:10px"></div>
+      <label class="inline-check">
+        <input type="checkbox" id="cloudEnabled" /> تفعيل المزامنة السحابية التلقائية
+      </label>
+      <label for="fbDbUrl">Database URL (مثال: https://project-id-default-rtdb.firebaseio.com)</label>
+      <input id="fbDbUrl" placeholder="https://....firebaseio.com" />
+      <label for="fbNodePath">مسار المزامنة (Node Path)</label>
+      <input id="fbNodePath" value="qaderoon_beheira_2026" placeholder="qaderoon_beheira_2026" />
+      <label for="fbApiKey">API Key / Auth Token (اختياري)</label>
+      <input id="fbApiKey" placeholder="اختياري..." />
+      <div class="row-btns" style="margin-top:10px">
+        <button class="purple" type="button" onclick="checkFirebaseReadiness(true)">🔍 فحص جاهزية Firebase</button>
+        <button class="green" type="button" onclick="saveCloudConfig()">💾 حفظ الإعدادات</button>
+        <button class="blue" type="button" onclick="syncNowCloud(true)">☁️ مزامنة فورية الآن</button>
+        <button class="orange" type="button" onclick="pullFromCloud()">⬇️ سحب من السحابة</button>
+        <button class="dark" type="button" onclick="openCloudMaintenanceModal()">🛠️ صيانة السحابة</button>
+      </div>
+      <p id="cloudLog" class="info-box" style="margin-top:10px">اضبط رابط قاعدة البيانات لتفعيل المزامنة السحابية التلقائية.</p>
+      <div id="cloudQuotaMonitorPanel" style="margin-top:10px"></div>
+      <div class="section-head-row" style="margin-top:10px">
+        <h4 style="margin:0">📋 سجل الأخطاء وطابور العمليات</h4>
+        <button class="small gray" type="button" onclick="clearErrorLogUI()">🧹 مسح السجل</button>
+      </div>
+      <div id="cloudErrorLogPanel" style="margin-top:6px"></div>
+    </div>
+  </div>
+
+  <!-- نافذة صيانة السحابة وحذف البيانات غير الأساسية حسب الأولوية -->
+  <div class="modal" id="modalCloudMaintenance" role="dialog" aria-modal="true" aria-labelledby="modalCloudMaintTitle" onclick="if(event.target===this) closeModal('modalCloudMaintenance')">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="modalCloudMaintTitle">🛠️ صيانة السحابة وحماية الحصة المجانية</h2>
+        <button class="small red" type="button" onclick="closeModal('modalCloudMaintenance')">✕ إغلاق</button>
+      </div>
+      <div id="maintenancePreviewSummary"></div>
+      <hr class="divider" />
+      <label for="maintAgeDays">حذف السجلات الأرشيفية والمنتهية الأقدم من:</label>
+      <select id="maintAgeDays">
+        <option value="7">7 أيام</option>
+        <option value="30" selected>30 يوماً (الموصى به)</option>
+        <option value="90">90 يوماً</option>
+        <option value="180">180 يوماً</option>
+      </select>
+
+      <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+        <label class="inline-check"><input type="checkbox" id="maintP1Logs" checked /> <b>أولوية 1:</b> مسح السجلات المؤقتة والـ Cache وسجل الأخطاء وطابور المزامنة</label>
+        <label class="inline-check"><input type="checkbox" id="maintP1Exports" checked /> <b>أولوية 1:</b> مسح سجل حركات التصدير والاستيراد القديمة</label>
+        <label class="inline-check"><input type="checkbox" id="maintP2Reports" /> <b>أولوية 2:</b> تقليص أرشيف التقارير الأقدم من المدة المحددة (مع إبقاء آخر 5 تقارير)</label>
+        <label class="inline-check"><input type="checkbox" id="maintP2Snapshots" /> <b>أولوية 2:</b> تنظيف لقطات السجل التاريخي للحالات والموظفين الأقدم من المدة</label>
+        <label class="inline-check"><input type="checkbox" id="maintP3OldEnded" /> <b>أولوية 3:</b> حذف المواعيد المنتهية/الملغاة والنسخ المولدة القديمة فقط (المواعيد النشطة محمية)</label>
+      </div>
+
+      <div class="warning-box" style="margin-top:10px">
+        <label class="inline-check" style="margin:0">
+          <input type="checkbox" id="maintConfirmAck" />
+          <span>أؤكد مراجعة عناصر الصيانة غير الأساسية وأتحقق أن ملفات الحالات والموظفين والمواعيد النشطة والإعدادات محمية بالكامل ولن تتأثر.</span>
+        </label>
+      </div>
+
+      <div class="row-btns" style="margin-top:12px">
+        <button class="red" type="button" onclick="executeCloudMaintenance()">🧹 تنفيذ صيانة السحابة بأمان</button>
+        <button class="gray" type="button" onclick="closeModal('modalCloudMaintenance')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

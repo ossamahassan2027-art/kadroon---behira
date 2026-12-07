@@ -1,0 +1,1927 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>ملف الحالة الكامل - قادرون باختلاف - البحيرة</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:'Segoe UI',Tahoma,Arial;-webkit-tap-highlight-color:transparent}
+body{background:#f1f5f9;margin:0;padding:0 0 98px 0;color:#0f172a;font-size:16px;overflow-x:hidden}
+.container{padding:10px;max-width:1280px;margin:0 auto}
+header{background:linear-gradient(135deg,#0f766e,#0ea5e9);color:#fff;padding:14px;border-radius:0 0 20px 20px;text-align:center;position:sticky;top:0;z-index:50;box-shadow:0 4px 12px rgba(15,118,110,.2)}
+header h1{margin:0;font-size:18px}
+header h2{margin:4px 0;font-size:13px;font-weight:normal;opacity:.95}
+header p{margin:5px 0;font-size:12px}
+.top-bar-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.cloud-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(15,23,42,.35);backdrop-filter:blur(6px);padding:6px 12px;border-radius:99px;font-size:12px;font-weight:bold;border:1px solid rgba(255,255,255,.25)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot.online{background:#4ade80;box-shadow:0 0 8px #4ade80}
+.dot.offline{background:#f87171}
+.dot.syncing{background:#facc15}
+.card{background:#fff;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.card.blue{border:2px solid #0ea5e9}
+.card.purple{border:2px solid #7c3aed}
+.card.pink{border:2px solid #ec4899}
+.card.orange{border:2px solid #f59e0b}
+.card.green{border:2px solid #16a34a}
+.card.teal{border:2px solid #0f766e}
+h2{margin:0 0 10px;font-size:17px;color:#0f766e}
+h3{margin:12px 0 6px;font-size:15px;color:#334155}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+button{background:#0f766e;color:#fff;border:0;padding:14px 12px;border-radius:14px;cursor:pointer;font-weight:bold;font-size:15px;margin:4px 0;min-height:52px;width:100%;touch-action:manipulation}
+button:active{transform:scale(.98)}
+button.green{background:#16a34a}
+button.orange{background:#f59e0b;color:#0f172a}
+button.blue{background:#0ea5e9}
+button.red{background:#dc2626}
+button.gray{background:#e2e8f0;color:#0f172a}
+button.purple{background:#7c3aed}
+button.pink{background:#ec4899}
+button.dark{background:#0f172a;color:#fff}
+button.small{padding:10px 8px;min-height:42px;font-size:13px;width:auto;flex:1}
+.row-btns{display:flex;gap:6px;flex-wrap:wrap}
+.row-btns button{flex:1;min-width:105px}
+input,select,textarea{width:100%;padding:13px 12px;border:1.5px solid #cbd5e1;border-radius:12px;margin:4px 0;font-size:16px;background:#fff;min-height:52px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.15)}
+label{font-weight:bold;font-size:14px;display:block;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+td,th{border:1px solid #e2e8f0;padding:8px;text-align:right}
+th{background:#0f172a;color:#fff}
+.table-wrap{overflow-x:auto}
+.badge{display:inline-block;padding:5px 9px;border-radius:99px;font-size:12px;font-weight:bold}
+.badge-green{background:#dcfce7;color:#166534}
+.badge-red{background:#fee2e2;color:#991b1b}
+.badge-blue{background:#dbeafe;color:#1e40af}
+.badge-yellow{background:#fef9c3;color:#854d0e}
+.badge-purple{background:#ede9fe;color:#5b21b6}
+.badge-gray{background:#f1f5f9;color:#475569}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(min-width:768px){.stat{grid-template-columns:repeat(5,1fr)}}
+.stat div{background:#f8fafc;border-radius:12px;padding:10px;text-align:center;border:1px solid #e2e8f0;font-size:12px}
+.stat b{font-size:20px;display:block;color:#0f172a}
+.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:14px 18px;border-radius:99px;display:none;z-index:1200;max-width:90%;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.checkbox-row{display:flex;flex-wrap:wrap;gap:6px}
+.checkbox-row label{font-weight:normal;background:#f8fafc;padding:10px;border-radius:99px;border:1px solid #e2e8f0;font-size:13px;min-height:42px;display:flex;align-items:center;margin:0;cursor:pointer}
+.checkbox-row input{width:auto;min-height:auto;margin:0 0 0 6px}
+.preview-box{border:2px dashed #0f766e;border-radius:14px;padding:12px;background:#f0fdfa;max-height:380px;overflow:auto;font-size:14px;line-height:1.7;margin:10px 0}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;z-index:100;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+.bottom-nav button{background:transparent;color:#64748b;box-shadow:none;min-height:56px;padding:4px 2px;font-size:11px;margin:0;flex:1;border-radius:10px}
+.bottom-nav button.active{background:#ecfeff;color:#0f766e}
+.bottom-nav button span{font-size:20px;display:block}
+.case-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;margin:8px 0;transition:.15s}
+.case-card:hover{border-color:#94a3b8}
+.case-card .meta{font-size:13px;color:#475569;margin:4px 0}
+.tabs-inner{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tabs-inner button{flex:1;font-size:13px;min-height:44px;min-width:80px}
+.tabs-inner button.active{background:#0f766e;outline:2px solid #0f172a}
+.check-item{display:flex;gap:8px;align-items:center;background:#fffbeb;padding:12px;border-radius:12px;margin:6px 0;border:1px solid #fde68a;font-size:14px}
+.check-item.done{background:#dcfce7;border-color:#86efac}
+.check-item input{width:26px;height:26px;min-height:26px;flex-shrink:0;margin:0}
+.fab{position:fixed;bottom:92px;left:14px;width:56px;height:56px;border-radius:50%;background:#0f766e;color:#fff;font-size:28px;z-index:90;display:flex;align-items:center;justify-content:center;padding:0;min-height:56px;box-shadow:0 6px 16px rgba(15,118,110,.35)}
+
+/* القائمة الجانبية للفروع */
+.drawer-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;z-index:300}
+.drawer-backdrop.open{display:block}
+.sidebar-drawer{position:fixed;top:0;right:-320px;width:300px;max-width:85vw;height:100vh;background:#fff;z-index:310;padding:16px;overflow-y:auto;box-shadow:-4px 0 24px rgba(0,0,0,.18);transition:right .25s ease}
+.sidebar-drawer.open{right:0}
+.branch-item{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;border:1px solid #e2e8f0;margin:6px 0;cursor:pointer;background:#f8fafc;font-weight:bold}
+.branch-item.active,.branch-item:hover{background:#ecfeff;border-color:#0f766e;color:#0f766e}
+
+/* النوافذ المنبثقة */
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.65);display:none;z-index:500;overflow:auto;padding:12px}
+.modal.open{display:block}
+.modal-box{background:#fff;border-radius:18px;padding:16px;max-width:720px;margin:20px auto;line-height:1.7;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+.copyright-box{text-align:center;background:#0f172a;color:#e2e8f0;padding:14px;border-radius:16px;margin:16px 0;font-size:13px;line-height:1.7}
+.copyright-box b{color:#5eead4;font-size:14px}
+@media print{
+  header,.bottom-nav,.fab,.drawer-backdrop,.sidebar-drawer,.row-btns{display:none!important}
+  body{background:#fff;padding:0}
+}
+</style>
+</head>
+<body>
+
+<!-- القائمة الجانبية لفروع المشروع -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleBranchDrawer(false)"></div>
+<aside class="sidebar-drawer" id="branchDrawer">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <h2 style="margin:0">🏢 فروع المشروع</h2>
+    <button class="small red" onclick="toggleBranchDrawer(false)">✕</button>
+  </div>
+  <p style="font-size:12px;color:#64748b;margin:6px 0 12px">اختر فرعاً لعرض تبويباته التفصيلية (الحالات، المواعيد، الموظفون، المناسبات)</p>
+  <div id="sidebarBranchesList"></div>
+  <hr style="border:0;border-top:1px solid #e2e8f0;margin:12px 0">
+  <button class="blue" onclick="toggleBranchDrawer(false);openBranchModal(currentSelectedBranch || 'رشيد')">🪟 فتح الفرع في نافذة منبثقة</button>
+  <button class="gray" onclick="toggleBranchDrawer(false);showMainTab('sec-schedules', 2)">📅 جدول مواعيد المركز والفروع</button>
+  <button class="gray" onclick="toggleBranchDrawer(false);showMainTab('sec-staff', 3)">👥 قائمة موظفي المركز</button>
+</aside>
+
+<div class="container">
+<header>
+  <div class="top-bar-row">
+    <button class="small dark" style="flex:0 0 auto;min-height:40px;padding:8px 12px" onclick="toggleBranchDrawer(true)">☰ فروع المشروع</button>
+    <div class="cloud-pill" id="cloudStatusBadge" onclick="openCloudModal()" style="cursor:pointer" title="إعدادات السحابة والمزامنة">
+      <span class="dot syncing" id="cloudDot"></span>
+      <span id="cloudStatusText">جاري التهيئة...</span>
+      <span id="pendingSyncCount">(0 معلق)</span>
+    </div>
+  </div>
+  <h1>محافظة البحيرة - مديرية الشباب والرياضة</h1>
+  <h2>مكتب قادرون باختلاف - ملف الحالة الكامل + المواعيد + الموظفون + المناسبات</h2>
+  <p>كود تلقائي + تحليل الرقم القومي + فروع ومواعيد وموظفون + مزامنة سحابية ومحلية - د / محمد صلاح بكر - أ / نسرين محمد رياض</p>
+  <div class="row-btns">
+    <button class="small green" onclick="exportAllExcel()">📦 إكسل كامل</button>
+    <button class="small blue" onclick="exportAllWord()">📄 وورد</button>
+    <button class="small orange" onclick="exportAllJSON()">💾 JSON</button>
+    <button class="small dark" onclick="syncNowCloud(true)">☁️ مزامنة الآن</button>
+  </div>
+  <p id="autoSaveLabel" style="font-size:12px">● حفظ تلقائي ومزامنة مفعلة - آخر حفظ: <span id="lastSaved">الآن</span></p>
+</header>
+
+<!-- تبويب الفرع النشط عند اختيار فرع من القائمة الجانبية -->
+<div id="sec-branch" style="display:none">
+  <div class="card teal">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 id="branchPageTitle" style="margin:0">🏢 فرع: —</h2>
+      <button class="small gray" onclick="showMainTab('sec-case', 0)">↩️ العودة لملفات الحالات</button>
+    </div>
+    <div class="tabs-inner" style="margin-top:10px">
+      <button onclick="showBranchSubTab('bt-overview')" id="btn-bt-overview" class="active">📊 نظرة عامة</button>
+      <button onclick="showBranchSubTab('bt-cases')" id="btn-bt-cases">📁 حالات الفرع</button>
+      <button onclick="showBranchSubTab('bt-schedules')" id="btn-bt-schedules">📅 مواعيد الفرع</button>
+      <button onclick="showBranchSubTab('bt-staff')" id="btn-bt-staff">👥 موظفو الفرع</button>
+      <button onclick="showBranchSubTab('bt-events')" id="btn-bt-events">🎉 مناسبات الفرع</button>
+    </div>
+    <div id="branchSubTabContent"></div>
+  </div>
+</div>
+
+<!-- لوحة الإحصائيات العامة -->
+<div class="card">
+  <h2>📊 لوحة المتابعة الشاملة</h2>
+  <div class="stat">
+    <div><b id="stTotal">0</b>إجمالي الحالات</div>
+    <div><b id="stActive">0</b>نشطة 🟢</div>
+    <div><b id="stWait">0</b>انتظار 🟡</div>
+    <div><b id="stCut">0</b>منقطع 🔴</div>
+    <div><b id="stDone">0</b>أنهى برامجه ✅</div>
+    <div><b id="stSchedules">0</b>موعد مجدول 📅</div>
+    <div><b id="stStaff">0</b>موظف بالمركز 👥</div>
+    <div><b id="stEvents">0</b>مناسبة 🎉</div>
+    <div><b id="stGift">0</b>هدية 🎁</div>
+    <div><b id="stMeal">0</b>وجبة 🍱</div>
+  </div>
+</div>
+
+<!-- ===== تبويب 1: ملف الحالة ===== -->
+<div id="sec-case">
+<div class="card blue">
+  <h2 id="caseFormTitle">➕ إضافة حالة جديدة</h2>
+  <div class="tabs-inner">
+    <button onclick="showCaseTab('ct-data')" id="btn-ct-data" class="active">📝 بيانات</button>
+    <button onclick="showCaseTab('ct-diag')" id="btn-ct-diag">🩺 تشخيص</button>
+    <button onclick="showCaseTab('ct-follow')" id="btn-ct-follow">📈 متابعة</button>
+    <button onclick="showCaseTab('ct-custom')" id="btn-ct-custom">⚙️ حقول مخصصة</button>
+  </div>
+
+  <div id="ct-data">
+    <label>كود الحالة (تلقائي)</label>
+    <input id="caseCode" readonly style="background:#f0fdfa;font-weight:bold;text-align:center">
+
+    <label>الرقم القومي للطفل (14 رقم) - يحلل الميلاد والنوع والمحافظة تلقائياً</label>
+    <input id="fNational" placeholder="مثال: 31501011812345" maxlength="14" inputmode="numeric" oninput="parseNational()">
+    <p id="nationalParsed" style="background:#ecfeff;padding:10px;border-radius:10px;font-size:14px;margin:4px 0">اكتب الرقم القومي وهيتحلل هنا تلقائياً: تاريخ الميلاد + النوع + السن + المحافظة</p>
+
+    <label>اسم الطفل بالكامل *</label>
+    <input id="fName" placeholder="الاسم رباعي">
+
+    <label>تاريخ الميلاد *</label>
+    <input id="fBirth" type="date" onchange="calcAgeFromBirth()">
+
+    <label>النوع</label>
+    <select id="fGender">
+      <option value="غير محدد">غير محدد</option>
+      <option value="ذكر">ذكر</option>
+      <option value="أنثى">أنثى</option>
+    </select>
+
+    <label>السن - يُحسب تلقائياً</label>
+    <input id="fAge" readonly placeholder="يُحسب من تاريخ الميلاد أو الرقم القومي" style="background:#f8fafc">
+
+    <label>اسم ولي الأمر *</label>
+    <input id="fGuardian" placeholder="اسم الأب / الأم / ولي الأمر">
+
+    <label>رقم الهاتف / الواتساب *</label>
+    <input id="fPhone" placeholder="01xxxxxxxxx" maxlength="11" inputmode="tel">
+
+    <label>رقم هاتف إضافي - اختياري</label>
+    <input id="fPhone2" placeholder="01xxxxxxxxx" maxlength="11" inputmode="tel">
+
+    <label>العنوان</label>
+    <input id="fAddress" placeholder="القرية - المركز - المحافظة">
+
+    <label>الفرع / المركز</label>
+    <select id="fBranch">
+      <option>رشيد</option>
+      <option>بريم</option>
+      <option>الابعادية</option>
+      <option>ايتاي البارود</option>
+      <option>دمنهور</option>
+      <option>أخرى</option>
+    </select>
+
+    <label>طبيعة الحالة *</label>
+    <select id="fStatus" onchange="updateStatusNote()">
+      <option value="نشطة">🟢 نشطة</option>
+      <option value="انتظار">🟡 انتظار</option>
+      <option value="منقطع">🔴 منقطع</option>
+      <option value="انهى برامجه">✅ أنهى برامجه</option>
+    </select>
+    <p id="statusNote" style="font-size:13px;background:#f8fafc;padding:8px;border-radius:8px;margin:4px 0">نشطة: بيحضر بانتظام وبيكمل برنامجه</p>
+
+    <label>سبب الزيارة / الملاحظات المبدئية</label>
+    <textarea id="fReason" rows="3" placeholder="اكتب سبب الزيارة..."></textarea>
+  </div>
+
+  <div id="ct-diag" style="display:none">
+    <label>التشخيص / نوع الحالة *</label>
+    <select id="fDiag">
+      <option>اضطراب طيف التوحد</option>
+      <option>إعاقة ذهنية</option>
+      <option>إعاقة حركية</option>
+      <option>إعاقة سمعية</option>
+      <option>إعاقة بصرية</option>
+      <option>صعوبات تعلم</option>
+      <option>تأخر لغوي</option>
+      <option>فرط حركة وتشتت</option>
+      <option>متلازمة داون</option>
+      <option>أخرى</option>
+    </select>
+
+    <label>محوّل من طبيب؟ (اختياري)</label>
+    <select id="fReferral">
+      <option>حضور مباشر دون طبيب محوّل</option>
+      <option>محوّل من طبيب أطفال</option>
+      <option>محوّل من طبيب مخ وأعصاب</option>
+      <option>محوّل من طبيب نفسي</option>
+      <option>محوّل من مدرسة</option>
+      <option>محوّل من جهة أخرى</option>
+    </select>
+
+    <label>اسم الطبيب المحوّل - لو موجود</label>
+    <input id="fDoctor" placeholder="اسم الطبيب...">
+
+    <label>الخدمات المطلوبة</label>
+    <div class="checkbox-row" id="servicesBox">
+      <label><input type="checkbox" value="تخاطب"> تخاطب</label>
+      <label><input type="checkbox" value="علاج طبيعي"> علاج طبيعي</label>
+      <label><input type="checkbox" value="تأهيل مهني"> تأهيل مهني</label>
+      <label><input type="checkbox" value="دعم نفسي"> دعم نفسي</label>
+      <label><input type="checkbox" value="علاج وظيفي"> علاج وظيفي</label>
+      <label><input type="checkbox" value="تكامل حسي"> تكامل حسي</label>
+      <label><input type="checkbox" value="كشف باطنة"> كشف باطنة</label>
+      <label><input type="checkbox" value="كشف أنف وأذن"> كشف أنف وأذن</label>
+      <label><input type="checkbox" value="نشاط ثقافي"> نشاط ثقافي</label>
+      <label><input type="checkbox" value="نشاط مكتبة"> نشاط مكتبة</label>
+    </div>
+
+    <label>خطة البرنامج</label>
+    <textarea id="fPlan" rows="3" placeholder="البرنامج المقترح وعدد الجلسات..."></textarea>
+
+    <label>تاريخ بدء البرنامج</label>
+    <input id="fStartDate" type="date">
+
+    <label>تاريخ انتهاء متوقع</label>
+    <input id="fEndDate" type="date">
+  </div>
+
+  <div id="ct-follow" style="display:none">
+    <label>آخر جلسة / آخر متابعة</label>
+    <input id="fLastFollow" type="date">
+
+    <label>نسبة التقدم</label>
+    <select id="fProgress">
+      <option>لم يبدأ بعد</option>
+      <option>تقدم بسيط - 25%</option>
+      <option>تقدم متوسط - 50%</option>
+      <option>تقدم جيد - 75%</option>
+      <option>تقدم ممتاز - 100%</option>
+    </select>
+
+    <label>ملاحظات المتابعة</label>
+    <textarea id="fFollowNotes" rows="3" placeholder="إيه اللي تحسن؟ إيه اللي لسه صعب؟"></textarea>
+
+    <label>موعد المتابعة القادمة</label>
+    <input id="fNextFollow" type="date">
+
+    <label>هل يحتاج مرافق دائم؟</label>
+    <select id="fCompanion">
+      <option>لا</option>
+      <option>نعم - مرافق واحد</option>
+      <option>نعم - مرافقين</option>
+    </select>
+
+    <label>احتياج خاص</label>
+    <select id="fNeed">
+      <option>لا يوجد</option>
+      <option>كرسي متحرك</option>
+      <option>مترجم إشارة</option>
+      <option>مكان هادئ</option>
+      <option>مساعدة في الكشف</option>
+    </select>
+  </div>
+
+  <div id="ct-custom" style="display:none">
+    <p style="font-size:13px;color:#475569">حقول إضافية مخصصة - أضف أي حقل تحتاجه لملف الحالة ده، وهيتحفظ معاه وهيطلع في التقرير والتصدير.</p>
+    <div id="customFieldsList"></div>
+    <div class="grid">
+      <div><label>اسم الحقل المخصص</label><input id="customFieldName" placeholder="مثال: فصيلة الدم"></div>
+      <div><label>قيمة الحقل</label><input id="customFieldValue" placeholder="مثال: O+"></div>
+    </div>
+    <button class="blue" onclick="addCustomField()">➕ إضافة حقل مخصص</button>
+    <p style="font-size:13px;margin-top:8px">حقول جاهزة بضغطة:</p>
+    <div class="row-btns">
+      <button class="small gray" onclick="addPresetCustom('فصيلة الدم','')">🩸 فصيلة الدم</button>
+      <button class="small gray" onclick="addPresetCustom('الحساسية','لا يوجد')">⚠️ الحساسية</button>
+      <button class="small gray" onclick="addPresetCustom('الأدوية الحالية','لا يوجد')">💊 الأدوية</button>
+      <button class="small gray" onclick="addPresetCustom('المدرسة','')">🏫 المدرسة</button>
+      <button class="small gray" onclick="addPresetCustom('رقم بطاقة الخدمات','')">🪪 بطاقة الخدمات</button>
+      <button class="small gray" onclick="addPresetCustom('الحالة الاجتماعية لولي الأمر','')">👨‍👩‍👦 حالة ولي الأمر</button>
+    </div>
+  </div>
+
+  <p id="formError" style="color:#dc2626;font-weight:bold;margin:8px 0"></p>
+  <div class="row-btns">
+    <button class="green" onclick="saveCase('new')">💾 حفظ</button>
+    <button class="blue" onclick="saveCase('draft')">📝 حفظ كمسودة</button>
+  </div>
+  <div class="row-btns">
+    <button class="purple" onclick="saveCase('addnew')">➕ حفظ وإضافة جديد</button>
+    <button class="orange" onclick="saveCase('print')">🖨️ حفظ وطباعة</button>
+  </div>
+  <div class="row-btns">
+    <button class="green" onclick="saveCase('whatsapp')">💬 حفظ وإرسال واتساب</button>
+    <button class="gray" onclick="clearCaseForm(true)">🔄 مسح / حالة جديدة</button>
+  </div>
+</div>
+
+<div class="card blue">
+  <h2>🔍 بحث وفلترة ملفات الحالات</h2>
+  <input id="searchCase" placeholder="🔍 ابحث بالاسم أو الكود أو القومي أو الموبايل أو ولي الأمر..." oninput="renderCases()">
+  <div class="grid">
+    <div><label>فلتر طبيعة الحالة</label>
+      <select id="filterStatus" onchange="renderCases()">
+        <option value="">الكل</option>
+        <option value="نشطة">نشطة</option>
+        <option value="انتظار">انتظار</option>
+        <option value="منقطع">منقطع</option>
+        <option value="انهى برامجه">أنهى برامجه</option>
+      </select></div>
+    <div><label>فلتر الفرع</label>
+      <select id="filterBranch" onchange="renderCases()">
+        <option value="">كل الفروع</option>
+        <option>رشيد</option>
+        <option>بريم</option>
+        <option>الابعادية</option>
+        <option>ايتاي البارود</option>
+        <option>دمنهور</option>
+        <option>أخرى</option>
+      </select></div>
+    <div><label>فلتر التشخيص</label>
+      <select id="filterDiag" onchange="renderCases()">
+        <option value="">كل التشخيصات</option>
+        <option>اضطراب طيف التوحد</option>
+        <option>إعاقة ذهنية</option>
+        <option>إعاقة حركية</option>
+        <option>إعاقة سمعية</option>
+        <option>إعاقة بصرية</option>
+        <option>صعوبات تعلم</option>
+        <option>تأخر لغوي</option>
+        <option>فرط حركة وتشتت</option>
+        <option>متلازمة داون</option>
+        <option>أخرى</option>
+      </select></div>
+    <div><label>ترتيب</label>
+      <select id="sortCases" onchange="renderCases()">
+        <option value="new">الأحدث</option>
+        <option value="name">بالاسم</option>
+        <option value="age">بالسن</option>
+        <option value="status">بطبيعة الحالة</option>
+      </select></div>
+  </div>
+  <div class="row-btns">
+    <button class="small" onclick="exportCasesExcel()">📦 تصدير الحالات إكسل</button>
+    <button class="small blue" onclick="exportCasesWord()">📄 تصدير وورد</button>
+    <button class="small orange" onclick="exportAllJSON()">💾 تصدير JSON</button>
+    <button class="small red" onclick="deleteFilteredCases()">🗑️ حذف المعروض</button>
+  </div>
+</div>
+
+<div class="card blue">
+  <h2>📋 ملفات الحالات - <span id="casesCount">0</span> حالة</h2>
+  <div id="casesList"></div>
+</div>
+</div>
+
+<!-- ===== تبويب 2: المناسبات ===== -->
+<div id="sec-events" style="display:none">
+<div class="card purple">
+  <h2>🎉 تسجيل مناسبة جديدة</h2>
+  <label>اسم المناسبة *</label><input id="evName" placeholder="مثال: احتفالية اليوم العالمي للمعاقين - رشيد">
+  <label>تاريخ المناسبة *</label><input id="evDate" type="date">
+  <label>مكان المناسبة / الفرع</label>
+  <select id="evBranch"><option>رشيد</option><option>بريم</option><option>الابعادية</option><option>ايتاي البارود</option><option>دمنهور</option><option>أخرى</option></select>
+  <label>نوع المناسبة</label>
+  <select id="evType"><option>احتفالية</option><option>قافلة طبية</option><option>نشاط ثقافي</option><option>نشاط رياضي</option><option>رحلة</option><option>ورشة تدريبية</option><option>أخرى</option></select>
+  <label>وصف المناسبة</label><textarea id="evDesc" rows="2" placeholder="وصف مختصر..."></textarea>
+  <label>الجهات المشاركة</label><input id="evPartners" placeholder="مثال: الصحة - ثقافة البحيرة - مكتبة دمنهور">
+  <label>عدد الحالات المستهدف</label><input id="evTarget" type="number" placeholder="مثال: 150">
+  <div class="grid">
+    <div><label>وقت البدء</label><input id="evTimeStart" type="time"></div>
+    <div><label>وقت الانتهاء</label><input id="evTimeEnd" type="time"></div>
+  </div>
+  <h3>⚙️ حقول مخصصة للمناسبة</h3>
+  <div id="eventCustomList"></div>
+  <div class="grid">
+    <div><label>اسم الحقل</label><input id="evCustomName" placeholder="مثال: اسم الراعي"></div>
+    <div><label>القيمة</label><input id="evCustomValue" placeholder="مثال: ..."></div>
+  </div>
+  <button class="blue" onclick="addEventCustom()">➕ إضافة حقل للمناسبة</button>
+  <div class="row-btns">
+    <button class="small gray" onclick="addPresetEventCustom('اسم الراعي','')">🏷️ اسم الراعي</button>
+    <button class="small gray" onclick="addPresetEventCustom('الميزانية','')">💰 الميزانية</button>
+    <button class="small gray" onclick="addPresetEventCustom('عدد المتطوعين','')">🙋 المتطوعين</button>
+    <button class="small gray" onclick="addPresetEventCustom('عدد الهدايا','')">🎁 عدد الهدايا</button>
+  </div>
+  <button class="purple" onclick="addEvent()">➕ إضافة المناسبة</button>
+  <p id="evError" style="color:#dc2626;font-weight:bold"></p>
+</div>
+
+<div class="card purple">
+  <h2>📋 قائمة المناسبات - <span id="eventsCount">0</span> مناسبة</h2>
+  <div id="eventsList"></div>
+</div>
+
+<div class="card purple">
+  <h2>✅ موافقة الحالات على الحضور</h2>
+  <label>اختر المناسبة</label><select id="attEvent" onchange="renderAttendance()"></select>
+  <label>اختر الحالة</label><select id="attCase"></select>
+  <label>موافقة الحضور</label>
+  <select id="attStatus"><option>موافق على الحضور ✅</option><option>معتذر - لن يحضر ❌</option><option>انتظار التأكيد ⏳</option><option>سيحضر مع مرافق 👨‍👩‍👦</option></select>
+  <label>ملاحظات الموافقة</label><input id="attNotes" placeholder="مثال: أكد بالتليفون...">
+  <button class="purple" onclick="addAttendance()">➕ تسجيل موافقة الحضور</button>
+  <button class="blue" onclick="addAllActiveToEvent()">➕ إضافة كل الحالات النشطة للمناسبة دي</button>
+  <div id="attendanceList" style="margin-top:10px"></div>
+</div>
+
+<div class="card orange">
+  <h2>🛠️ تجهيزات المناسبة - قبل / أثناء / بعد</h2>
+  <label>اختر المناسبة للتجهيز</label><select id="prepEvent" onchange="renderEventPrep()"></select>
+  <div class="tabs-inner">
+    <button onclick="showPrepPhase('before')" id="btn-prep-before" class="active">📋 قبل المناسبة</button>
+    <button onclick="showPrepPhase('during')" id="btn-prep-during">🎉 أثناء المناسبة</button>
+    <button onclick="showPrepPhase('after')" id="btn-prep-after">📦 بعد المناسبة</button>
+  </div>
+  <p><b>نسبة تجهيز المرحلة:</b> <span id="prepPhasePercent">0%</span></p>
+  <div id="prepPhaseList"></div>
+  <label>إضافة بند تجهيز للمرحلة دي</label><input id="newPrepPhaseItem" placeholder="مثال: تجهيز الكراسي...">
+  <button class="orange" onclick="addPrepPhaseItem()">➕ إضافة بند</button>
+  <div class="row-btns">
+    <button class="green" onclick="exportEventPrep()">📤 تصدير تجهيزات المناسبة Excel</button>
+    <button class="blue" onclick="copyEventPrep()">📋 نسخ تجهيزات المناسبة</button>
+  </div>
+</div>
+
+<div class="card pink">
+  <h2>🎁 توزيع الهدايا والوجبات في المناسبة</h2>
+  <label>اختر المناسبة</label><select id="giftEvent"></select>
+  <label>اختر الحالة</label><select id="giftCase"></select>
+  <div class="grid">
+    <div><label>نوع الهدية</label><select id="giftType"><option>هدية عامة - شنطة قادرون</option><option>لعبة تعليمية</option><option>تيشيرت + كاب</option><option>أدوات ثقافية</option><option>شهادة تقدير + هدية</option><option>أخرى</option></select></div>
+    <div><label>مقاس التيشيرت</label><select id="giftSize"><option>لا يوجد</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>أطفال</option></select></div>
+    <div><label>استلم هدية؟</label><select id="giftReceived"><option>نعم - استلم ✅</option><option>لا - لم يستلم ❌</option></select></div>
+    <div><label>نوع الوجبة</label><select id="mealType"><option>وجبة كاملة</option><option>وجبة خفيفة</option><option>وجبة خاصة</option><option>لم يستلم</option></select></div>
+    <div><label>استلم وجبة؟</label><select id="mealReceived"><option>نعم - استلم ✅</option><option>لا - لم يستلم ❌</option></select></div>
+    <div><label>المستلم / التوقيع</label><input id="giftSigner" placeholder="ولي الأمر"></div>
+  </div>
+  <button class="pink" onclick="addGift()">🎁 تسجيل استلام</button>
+  <div id="giftsList" style="margin-top:10px"></div>
+  <div class="row-btns">
+    <button class="pink" onclick="exportGiftExcel()">📤 تصدير كشف التوزيع Excel</button>
+    <button class="orange" onclick="copyGift()">📋 نسخ كشف التوزيع</button>
+  </div>
+</div>
+</div>
+
+<!-- ===== تبويب 3: جداول المواعيد (للحالات والمركز والفروع) ===== -->
+<div id="sec-schedules" style="display:none">
+<div class="card teal">
+  <h2>📅 إضافة موعد جديد (حالة أو مركز/فرع)</h2>
+  <div class="grid">
+    <div><label>نطاق الموعد *</label>
+      <select id="schScope" onchange="toggleScheduleCaseField()">
+        <option value="case">موعد حالة (جلسة / متابعة / تقييم)</option>
+        <option value="center">موعد عام للمركز / الفرع</option>
+      </select></div>
+    <div><label>الفرع / المركز *</label>
+      <select id="schBranch">
+        <option>رشيد</option><option>بريم</option><option>الابعادية</option>
+        <option>ايتاي البارود</option><option>دمنهور</option><option>أخرى</option>
+      </select></div>
+  </div>
+  <div id="schCaseWrap">
+    <label>اختر الحالة *</label>
+    <select id="schCase"></select>
+  </div>
+  <div class="grid">
+    <div><label>نوع الموعد</label>
+      <select id="schType">
+        <option>جلسة تأهيل / تخاطب</option>
+        <option>متابعة دورية</option>
+        <option>تقييم وتشخيص</option>
+        <option>اجتماع فريق العمل</option>
+        <option>موعد عمل / شفت مركز</option>
+        <option>قافلة / فعالية</option>
+      </select></div>
+    <div><label>المسؤول / الأخصائي</label>
+      <select id="schStaff"></select></div>
+  </div>
+  <div class="grid">
+    <div><label>التاريخ *</label><input id="schDate" type="date"></div>
+    <div><label>الوقت *</label><input id="schTime" type="time"></div>
+  </div>
+  <label>عنوان / تفاصيل الموعد</label>
+  <input id="schTitle" placeholder="مثال: جلسة تخاطب رقم 4 أو اجتماع تنسيق الفروع...">
+  <label>حالة الموعد</label>
+  <select id="schStatus">
+    <option>مجدول 🕒</option>
+    <option>تم الحضور ✅</option>
+    <option>مؤجل ⏸️</option>
+    <option>ملغي ❌</option>
+  </select>
+  <button class="green" onclick="addSchedule()">➕ حفظ الموعد في الجدول</button>
+  <p id="schError" style="color:#dc2626;font-weight:bold"></p>
+</div>
+
+<div class="card teal">
+  <h2>🗓️ جدول المواعيد (الحالات والمركز)</h2>
+  <div class="grid">
+    <div><label>فلتر حسب النطاق</label>
+      <select id="filterSchScope" onchange="renderSchedules()">
+        <option value="">الكل</option>
+        <option value="case">مواعيد الحالات</option>
+        <option value="center">مواعيد المركز والفروع</option>
+      </select></div>
+    <div><label>فلتر حسب الفرع</label>
+      <select id="filterSchBranch" onchange="renderSchedules()">
+        <option value="">كل الفروع</option>
+        <option>رشيد</option><option>بريم</option><option>الابعادية</option>
+        <option>ايتاي البارود</option><option>دمنهور</option><option>أخرى</option>
+      </select></div>
+  </div>
+  <input id="searchSch" placeholder="🔍 ابحث باسم الحالة أو الموظف أو العنوان..." oninput="renderSchedules()">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>التاريخ والوقت</th>
+          <th>النطاق</th>
+          <th>الحالة / الفرع</th>
+          <th>النوع والتفاصيل</th>
+          <th>المسؤول</th>
+          <th>الحالة</th>
+          <th>إجراء</th>
+        </tr>
+      </thead>
+      <tbody id="schedulesTableBody"></tbody>
+    </table>
+  </div>
+  <div class="row-btns" style="margin-top:10px">
+    <button class="small green" onclick="exportSchedulesExcel()">📦 تصدير جدول المواعيد Excel</button>
+  </div>
+</div>
+</div>
+
+<!-- ===== تبويب 4: موظفو المركز ===== -->
+<div id="sec-staff" style="display:none">
+<div class="card blue">
+  <h2 id="staffFormTitle">👥 إضافة / تحديث بيانات موظف بالمركز</h2>
+  <p style="font-size:13px;color:#475569">يمكنك إضافة الموظفين يدوياً هنا أو استيرادهم من ملف/صورة الموظفين في الردود القادمة.</p>
+  <div class="grid">
+    <div><label>اسم الموظف بالكامل *</label><input id="stfName" placeholder="الاسم الثلاثي / الرباعي"></div>
+    <div><label>المسمى الوظيفي / التخصص *</label><input id="stfRole" placeholder="مثال: أخصائي تخاطب / منسق / إداري"></div>
+  </div>
+  <div class="grid">
+    <div><label>الفرع *</label>
+      <select id="stfBranch">
+        <option>رشيد</option><option>بريم</option><option>الابعادية</option>
+        <option>ايتاي البارود</option><option>دمنهور</option><option>أخرى</option>
+      </select></div>
+    <div><label>رقم الهاتف *</label><input id="stfPhone" placeholder="01xxxxxxxxx" maxlength="11" inputmode="tel"></div>
+  </div>
+  <div class="grid">
+    <div><label>الرقم القومي (اختياري)</label><input id="stfNational" placeholder="14 رقم" maxlength="14" inputmode="numeric"></div>
+    <div><label>مواعيد العمل / الشفت</label><input id="stfShift" placeholder="مثال: السبت - الأربعاء 9 ص : 2 م"></div>
+  </div>
+  <div class="grid">
+    <div><label>حالة العمل</label>
+      <select id="stfStatus">
+        <option>على رأس العمل ✅</option>
+        <option>إجازة 🌴</option>
+        <option>منتدب / متابعة 🔁</option>
+      </select></div>
+    <div><label>ملاحظات إضافية</label><input id="stfNotes" placeholder="مؤهلات أو مهام إضافية..."></div>
+  </div>
+  <div class="row-btns">
+    <button class="green" onclick="saveStaff()">💾 حفظ الموظف</button>
+    <button class="gray" onclick="clearStaffForm()">🔄 تفريغ الحقول</button>
+  </div>
+  <p id="stfError" style="color:#dc2626;font-weight:bold"></p>
+</div>
+
+<div class="card blue">
+  <h2>📋 قائمة موظفي المركز - <span id="staffCount">0</span> موظف</h2>
+  <div class="grid">
+    <div><input id="searchStaff" placeholder="🔍 ابحث بالاسم أو التخصص أو الهاتف..." oninput="renderStaff()"></div>
+    <div><select id="filterStaffBranch" onchange="renderStaff()">
+      <option value="">كل الفروع</option>
+      <option>رشيد</option><option>بريم</option><option>الابعادية</option>
+      <option>ايتاي البارود</option><option>دمنهور</option><option>أخرى</option>
+    </select></div>
+  </div>
+  <div id="staffList"></div>
+  <div class="row-btns" style="margin-top:8px">
+    <button class="small green" onclick="exportStaffExcel()">📦 تصدير قائمة الموظفين Excel</button>
+  </div>
+</div>
+</div>
+
+<!-- ===== تبويب 5: التقارير ===== -->
+<div id="sec-reports" style="display:none">
+<div class="card green">
+  <h2>📊 تقارير شاملة - اختر نوع التقرير</h2>
+  <label>نوع التقرير</label>
+  <select id="reportType" onchange="generateReport()">
+    <option value="summary">تقرير ملخص شامل</option>
+    <option value="byStatus">تقرير حسب طبيعة الحالة</option>
+    <option value="byBranch">تقرير حسب الفرع</option>
+    <option value="byDiag">تقرير حسب التشخيص</option>
+    <option value="schedules">تقرير جدول المواعيد</option>
+    <option value="staff">تقرير موظفي المركز</option>
+    <option value="event">تقرير مناسبة محددة</option>
+    <option value="case">تقرير حالة واحدة</option>
+  </select>
+
+  <label>اختر المناسبة - لو تقرير مناسبة</label><select id="reportEvent" onchange="generateReport()"></select>
+  <label>اختر الحالة - لو تقرير حالة</label><select id="reportCase" onchange="generateReport()"></select>
+
+  <label>بنود اختيارية في التقرير - علم على اللي عايزه يظهر</label>
+  <div class="checkbox-row" id="reportOptions">
+    <label><input type="checkbox" checked onchange="generateReport()" id="optServices"> الخدمات</label>
+    <label><input type="checkbox" checked onchange="generateReport()" id="optFollow"> المتابعة والتقدم</label>
+    <label><input type="checkbox" checked onchange="generateReport()" id="optEvents"> المناسبات</label>
+    <label><input type="checkbox" checked onchange="generateReport()" id="optGifts"> الهدايا والوجبات</label>
+    <label><input type="checkbox" checked onchange="generateReport()" id="optCustom"> الحقول المخصصة</label>
+    <label><input type="checkbox" checked onchange="generateReport()" id="optNotes"> الملاحظات</label>
+  </div>
+
+  <div class="preview-box" id="reportPreview"></div>
+  <div class="row-btns">
+    <button class="small green" onclick="exportReportExcel()">📦 تصدير التقرير Excel</button>
+    <button class="small blue" onclick="exportReportWord()">📄 تصدير التقرير Word</button>
+    <button class="small orange" onclick="printReport()">🖨️ طباعة / PDF</button>
+    <button class="small" onclick="copyReport()">📋 نسخ التقرير</button>
+  </div>
+</div>
+
+<div class="card green">
+  <h2>👁️ معاينة ملف الحالة قبل الطباعة</h2>
+  <div class="preview-box" id="casePreviewBox">اضغط "عرض كامل" على أي حالة لتظهر معاينتها هنا.</div>
+  <button class="blue" onclick="printCasePreview()">🖨️ طباعة معاينة الحالة</button>
+</div>
+</div>
+
+<!-- ===== تبويب 6: تصدير وحفظ وسحابة ===== -->
+<div id="sec-export" style="display:none">
+<div class="card">
+  <h2>💾 حفظ واستيراد - JSON / Excel / Word / PDF</h2>
+  <label>استيراد ملف JSON - استرجاع كل البيانات</label>
+  <input type="file" id="importJSON" accept=".json" onchange="importJSON(event)" style="display:none">
+  <button class="blue" onclick="document.getElementById('importJSON').click()">📥 استيراد JSON</button>
+
+  <label>استيراد ملف Excel - حالات</label>
+  <input type="file" id="importExcel" accept=".xlsx,.xls,.csv" onchange="importExcel(event)" style="display:none">
+  <button class="green" onclick="document.getElementById('importExcel').click()">📥 استيراد Excel</button>
+
+  <div class="row-btns">
+    <button class="small green" onclick="exportAllExcel()">📦 تصدير الكل Excel</button>
+    <button class="small blue" onclick="exportAllWord()">📄 تصدير الكل Word</button>
+    <button class="small orange" onclick="exportAllJSON()">💾 تصدير الكل JSON</button>
+    <button class="small" onclick="printAll()">🖨️ طباعة الكل / PDF</button>
+  </div>
+  <div id="importLog" style="background:#f8fafc;padding:12px;border-radius:10px;margin-top:10px;font-size:13px"></div>
+</div>
+
+<div class="card teal">
+  <h2>☁️ إعدادات Firebase والمزامنة السحابية</h2>
+  <p style="font-size:13px;color:#475569">يعمل التطبيق فوراً بالحفظ المحلي (localStorage) كما يدعم المزامنة السحابية عبر Firebase Realtime Database / Firestore عند ضبط إعدادات المشروع.</p>
+  <button class="dark" onclick="openCloudModal()">⚙️ ضبط إعدادات Firebase واختبار المزامنة</button>
+</div>
+
+<div class="card">
+  <h2>⚙️ إعدادات النظام</h2>
+  <label style="font-weight:normal;display:flex;align-items:center;gap:8px"><input type="checkbox" id="autoDedup" checked style="width:auto;min-height:auto;margin:0"> منع تكرار الرقم القومي</label>
+  <label style="font-weight:normal;display:flex;align-items:center;gap:8px"><input type="checkbox" id="autoValidate" checked style="width:auto;min-height:auto;margin:0"> التحقق: قومي 14 رقم - موبايل 11 رقم يبدأ بـ 01</label>
+  <label style="font-weight:normal;display:flex;align-items:center;gap:8px"><input type="checkbox" id="autoSaveCheck" checked style="width:auto;min-height:auto;margin:0"> حفظ تلقائي ومزامنة تلقائية</label>
+  <div class="row-btns" style="margin-top:10px">
+    <button class="red" onclick="clearAllData()">🗑️ مسح كل البيانات</button>
+    <button class="blue" onclick="loadDemo()">🧪 تحميل بيانات تجريبية كاملة</button>
+  </div>
+</div>
+</div>
+
+<!-- حقوق الملكية -->
+<div class="copyright-box">
+  <div><b>تصميم وتطوير أسامه الصماد 01069579757</b></div>
+  <div>محافظة البحيرة - مديرية الشباب والرياضة - مكتب قادرون باختلاف</div>
+</div>
+</div>
+
+<button class="fab" onclick="showMainTab('sec-case', 0);clearCaseForm(true);window.scrollTo({top:0,behavior:'smooth'})">+</button>
+
+<nav class="bottom-nav">
+  <button onclick="showMainTab('sec-case', this)" class="active"><span>📁</span>الحالات</button>
+  <button onclick="showMainTab('sec-events', this)"><span>🎉</span>المناسبات</button>
+  <button onclick="showMainTab('sec-schedules', this)"><span>📅</span>المواعيد</button>
+  <button onclick="showMainTab('sec-staff', this)"><span>👥</span>الموظفون</button>
+  <button onclick="showMainTab('sec-reports', this)"><span>📊</span>التقارير</button>
+  <button onclick="showMainTab('sec-export', this)"><span>💾</span>حفظ وسحابة</button>
+</nav>
+<div class="toast" id="toast">تم</div>
+
+<!-- نافذة عرض التفاصيل المنبثقة -->
+<div class="modal" id="modalCase">
+  <div class="modal-box">
+    <button class="red" onclick="closeModal('modalCase')">✕ إغلاق</button>
+    <h2 id="modalDetailTitle">📁 التفاصيل الكاملة</h2>
+    <div id="modalCaseContent"></div>
+    <div class="row-btns" id="modalCaseActions" style="margin-top:12px">
+      <button class="small blue" onclick="printModalCase()">🖨️ طباعة</button>
+      <button class="small green" onclick="whatsappModalCase()">💬 واتساب</button>
+      <button class="small orange" onclick="copyModalCase()">📋 نسخ</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة إعدادات السحابة Firebase -->
+<div class="modal" id="modalCloud">
+  <div class="modal-box">
+    <button class="red" onclick="closeModal('modalCloud')">✕ إغلاق</button>
+    <h2>☁️ إعدادات Firebase والمزامنة السحابية</h2>
+    <label style="font-weight:normal;display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="cloudEnabled" style="width:auto;min-height:auto;margin:0"> تفعيل المزامنة السحابية التلقائية
+    </label>
+    <label>Database URL (مثال: https://your-project-default-rtdb.firebaseio.com)</label>
+    <input id="fbDbUrl" placeholder="https://....firebaseio.com">
+    <label>مسار المزامنة (Node Path)</label>
+    <input id="fbNodePath" value="qaderoon_beheira_2026" placeholder="qaderoon_beheira_2026">
+    <label>API Key (اختياري لـ REST / SDK)</label>
+    <input id="fbApiKey" placeholder="AIzaSy...">
+    <div class="row-btns" style="margin-top:10px">
+      <button class="green" onclick="saveCloudConfig()">💾 حفظ الإعدادات</button>
+      <button class="blue" onclick="syncNowCloud(true)">☁️ مزامنة فورية الآن</button>
+      <button class="orange" onclick="pullFromCloud()">⬇️ سحب من السحابة</button>
+    </div>
+    <p id="cloudLog" style="font-size:13px;background:#f8fafc;padding:10px;border-radius:10px;margin-top:10px"></p>
+  </div>
+</div>
+
+<script>
+const GOVS={
+  '01':'القاهرة','02':'الإسكندرية','03':'بورسعيد','04':'السويس','11':'دمياط','12':'الدقهلية',
+  '13':'الشرقية','14':'القليوبية','15':'كفر الشيخ','16':'الغربية','17':'المنوفية','18':'البحيرة',
+  '19':'الإسماعيلية','21':'الجيزة','22':'بني سويف','23':'الفيوم','24':'المنيا','25':'أسيوط',
+  '26':'سوهاج','27':'قنا','28':'أسوان','29':'الأقصر','31':'البحر الأحمر','32':'الوادي الجديد',
+  '33':'مطروح','34':'شمال سيناء','35':'جنوب سيناء','88':'خارج الجمهورية'
+};
+const BRANCHES = ['رشيد','بريم','الابعادية','ايتاي البارود','دمنهور','أخرى'];
+
+let cases = JSON.parse(localStorage.getItem('casefile_cases') || '[]');
+let events = JSON.parse(localStorage.getItem('casefile_events') || '[]');
+let attendance = JSON.parse(localStorage.getItem('casefile_attendance') || '[]');
+let gifts = JSON.parse(localStorage.getItem('casefile_gifts') || '[]');
+let schedules = JSON.parse(localStorage.getItem('casefile_schedules') || '[]');
+let staff = JSON.parse(localStorage.getItem('casefile_staff') || '[]');
+let pendingSync = parseInt(localStorage.getItem('casefile_pending_sync') || '0', 10);
+let cloudConfig = JSON.parse(localStorage.getItem('casefile_cloud_cfg') || JSON.stringify({
+  enabled: false,
+  dbUrl: '',
+  nodePath: 'qaderoon_beheira_2026',
+  apiKey: ''
+}));
+
+let currentCustom = [];
+let currentEventCustom = [];
+let currentPrepPhase = 'before';
+let currentModalCase = null;
+let editingCaseCode = null;
+let editingStaffId = null;
+let currentSelectedBranch = 'رشيد';
+let currentBranchSubTab = 'bt-overview';
+
+function esc(str){
+  return String(str ?? '')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function showToast(m){
+  let t = document.getElementById('toast');
+  t.textContent = m;
+  t.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(()=>{ t.style.display = 'none'; }, 2500);
+}
+
+// ===== السحابة والمزامنة =====
+function updateCloudUI(state = null){
+  let online = navigator.onLine;
+  let dot = document.getElementById('cloudDot');
+  let txt = document.getElementById('cloudStatusText');
+  let pend = document.getElementById('pendingSyncCount');
+  pend.textContent = `(${pendingSync} معلق)`;
+
+  if(state === 'syncing'){
+    dot.className = 'dot syncing';
+    txt.textContent = 'جاري المزامنة...';
+    return;
+  }
+  if(!online){
+    dot.className = 'dot offline';
+    txt.textContent = 'محلي (بدون إنترنت)';
+  } else if(cloudConfig.enabled && cloudConfig.dbUrl){
+    dot.className = 'dot online';
+    txt.textContent = 'السحابة متصلة (Firebase)';
+  } else {
+    dot.className = 'dot online';
+    txt.textContent = 'حفظ محلي نشط';
+  }
+}
+
+function openCloudModal(){
+  document.getElementById('cloudEnabled').checked = !!cloudConfig.enabled;
+  document.getElementById('fbDbUrl').value = cloudConfig.dbUrl || '';
+  document.getElementById('fbNodePath').value = cloudConfig.nodePath || 'qaderoon_beheira_2026';
+  document.getElementById('fbApiKey').value = cloudConfig.apiKey || '';
+  openModal('modalCloud');
+}
+
+function saveCloudConfig(){
+  let url = document.getElementById('fbDbUrl').value.trim().replace(/\/+$/,'');
+  cloudConfig = {
+    enabled: document.getElementById('cloudEnabled').checked,
+    dbUrl: url,
+    nodePath: (document.getElementById('fbNodePath').value.trim() || 'qaderoon_beheira_2026').replace(/^\/+|\/+$/g,''),
+    apiKey: document.getElementById('fbApiKey').value.trim()
+  };
+  localStorage.setItem('casefile_cloud_cfg', JSON.stringify(cloudConfig));
+  updateCloudUI();
+  document.getElementById('cloudLog').textContent = '✅ تم حفظ إعدادات السحابة بنجاح.';
+  showToast('☁️ تم حفظ إعدادات السحابة');
+  if(cloudConfig.enabled && cloudConfig.dbUrl && navigator.onLine){
+    syncNowCloud(false);
+  }
+}
+
+async function syncNowCloud(showMsg = true){
+  updateCloudUI('syncing');
+  if(!navigator.onLine){
+    updateCloudUI();
+    if(showMsg) showToast('📴 لا يوجد اتصال بالإنترنت - البيانات محفوظة محلياً');
+    return;
+  }
+  if(!cloudConfig.enabled || !cloudConfig.dbUrl){
+    pendingSync = 0;
+    localStorage.setItem('casefile_pending_sync', '0');
+    updateCloudUI();
+    if(showMsg) showToast('💾 تم الحفظ المحلي بنجاح (اضبط Firebase لتفعيل السحابة)');
+    return;
+  }
+  try{
+    let baseUrl = cloudConfig.dbUrl;
+    let path = cloudConfig.nodePath || 'qaderoon_beheira_2026';
+    let authPart = cloudConfig.apiKey ? `?auth=${encodeURIComponent(cloudConfig.apiKey)}` : '';
+    let payload = {
+      updatedAt: new Date().toISOString(),
+      developer: 'أسامه الصماد 01069579757',
+      cases, events, attendance, gifts, schedules, staff
+    };
+    let res = await fetch(`${baseUrl}/${path}.json${authPart}`, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    pendingSync = 0;
+    localStorage.setItem('casefile_pending_sync', '0');
+    updateCloudUI();
+    let logEl = document.getElementById('cloudLog');
+    if(logEl) logEl.textContent = '✅ تمت المزامنة السحابية بنجاح في: ' + new Date().toLocaleTimeString('ar-EG');
+    if(showMsg) showToast('☁️ تمت المزامنة السحابية بنجاح');
+  } catch(err){
+    updateCloudUI();
+    let logEl = document.getElementById('cloudLog');
+    if(logEl) logEl.textContent = '⚠️ تعذر الاتصال بالسحابة حالياً (البيانات محفوظة محلياً): ' + err.message;
+    if(showMsg) showToast('⚠️ تعذر المزامنة السحابية - محفوظ محلياً');
+  }
+}
+
+async function pullFromCloud(){
+  if(!navigator.onLine || !cloudConfig.dbUrl){
+    alert('تأكد من الاتصال بالإنترنت وإدخال رابط قاعدة بيانات Firebase');
+    return;
+  }
+  updateCloudUI('syncing');
+  try{
+    let baseUrl = cloudConfig.dbUrl;
+    let path = cloudConfig.nodePath || 'qaderoon_beheira_2026';
+    let authPart = cloudConfig.apiKey ? `?auth=${encodeURIComponent(cloudConfig.apiKey)}` : '';
+    let res = await fetch(`${baseUrl}/${path}.json${authPart}`);
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    let data = await res.json();
+    if(data){
+      if(Array.isArray(data.cases)) cases = data.cases;
+      if(Array.isArray(data.events)) events = data.events;
+      if(Array.isArray(data.attendance)) attendance = data.attendance;
+      if(Array.isArray(data.gifts)) gifts = data.gifts;
+      if(Array.isArray(data.schedules)) schedules = data.schedules;
+      if(Array.isArray(data.staff)) staff = data.staff;
+      pendingSync = 0;
+      localStorage.setItem('casefile_pending_sync', '0');
+      saveAll(false);
+      refreshAllViews();
+      document.getElementById('cloudLog').textContent = '⬇️ تم سحب وتحديث البيانات من السحابة بنجاح.';
+      showToast('✅ تم سحب البيانات من السحابة');
+    }
+  } catch(err){
+    alert('فشل السحب من السحابة: ' + err.message);
+  } finally {
+    updateCloudUI();
+  }
+}
+
+function saveAll(triggerSync = true){
+  if(document.getElementById('autoSaveCheck').checked){
+    localStorage.setItem('casefile_cases', JSON.stringify(cases));
+    localStorage.setItem('casefile_events', JSON.stringify(events));
+    localStorage.setItem('casefile_attendance', JSON.stringify(attendance));
+    localStorage.setItem('casefile_gifts', JSON.stringify(gifts));
+    localStorage.setItem('casefile_schedules', JSON.stringify(schedules));
+    localStorage.setItem('casefile_staff', JSON.stringify(staff));
+    document.getElementById('lastSaved').textContent = new Date().toLocaleTimeString('ar-EG');
+    if(triggerSync){
+      pendingSync++;
+      localStorage.setItem('casefile_pending_sync', String(pendingSync));
+      updateCloudUI();
+      if(cloudConfig.enabled && cloudConfig.dbUrl && navigator.onLine){
+        clearTimeout(window._autoSyncTimer);
+        window._autoSyncTimer = setTimeout(()=>syncNowCloud(false), 1200);
+      }
+    }
+  }
+}
+
+// ===== التنقل والقائمة الجانبية للفروع =====
+function toggleBranchDrawer(open){
+  let dr = document.getElementById('branchDrawer');
+  let bd = document.getElementById('drawerBackdrop');
+  if(open){
+    renderSidebarBranches();
+    dr.classList.add('open');
+    bd.classList.add('open');
+  } else {
+    dr.classList.remove('open');
+    bd.classList.remove('open');
+  }
+}
+
+function renderSidebarBranches(){
+  document.getElementById('sidebarBranchesList').innerHTML = BRANCHES.map(b=>{
+    let cnt = cases.filter(c=>c.branch === b).length;
+    let schCnt = schedules.filter(s=>s.branch === b).length;
+    let stfCnt = staff.filter(s=>s.branch === b).length;
+    let activeCls = (currentSelectedBranch === b) ? 'active' : '';
+    return `<div class="branch-item ${activeCls}" onclick="selectBranch('${esc(b)}')">
+      <div>
+        <div>🏢 ${esc(b)}</div>
+        <div style="font-size:11px;color:#64748b;font-weight:normal">حالات: ${cnt} | مواعيد: ${schCnt} | موظفون: ${stfCnt}</div>
+      </div>
+      <span class="badge badge-blue">فتح</span>
+    </div>`;
+  }).join('');
+}
+
+function selectBranch(branchName){
+  currentSelectedBranch = branchName;
+  toggleBranchDrawer(false);
+  document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.remove('active'));
+  ['sec-case','sec-events','sec-schedules','sec-staff','sec-reports','sec-export'].forEach(s=>{
+    let e = document.getElementById(s);
+    if(e) e.style.display = 'none';
+  });
+  document.getElementById('sec-branch').style.display = 'block';
+  document.getElementById('branchPageTitle').textContent = `🏢 فرع: ${branchName}`;
+  showBranchSubTab('bt-overview');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function showBranchSubTab(subTab){
+  currentBranchSubTab = subTab;
+  ['bt-overview','bt-cases','bt-schedules','bt-staff','bt-events'].forEach(t=>{
+    let btn = document.getElementById('btn-' + t);
+    if(btn) btn.classList.toggle('active', t === subTab);
+  });
+  let b = currentSelectedBranch;
+  let bCases = cases.filter(c=>c.branch === b);
+  let bSch = schedules.filter(s=>s.branch === b);
+  let bStaff = staff.filter(s=>s.branch === b);
+  let bEvents = events.filter(e=>e.branch === b);
+  let wrap = document.getElementById('branchSubTabContent');
+
+  if(subTab === 'bt-overview'){
+    wrap.innerHTML = `<div class="stat" style="margin-top:10px">
+      <div><b>${bCases.length}</b>حالات الفرع</div>
+      <div><b>${bCases.filter(c=>c.status==='نشطة').length}</b>نشطة</div>
+      <div><b>${bSch.length}</b>مواعيد الفرع</div>
+      <div><b>${bStaff.length}</b>موظفو الفرع</div>
+      <div><b>${bEvents.length}</b>مناسبات الفرع</div>
+    </div>
+    <div style="margin-top:12px">
+      <button class="blue" onclick="openBranchModal('${esc(b)}')">🪟 عرض تفاصيل الفرع في نافذة منبثقة</button>
+    </div>`;
+  } else if(subTab === 'bt-cases'){
+    wrap.innerHTML = bCases.map(c=>`<div class="case-card">
+      <b>${esc(c.code)} - ${esc(c.name)}</b> <span class="badge badge-green">${esc(c.status)}</span>
+      <div class="meta">🩺 ${esc(c.diag)} | 📞 ${esc(c.phone||'—')}</div>
+      <button class="small blue" onclick="viewCase('${esc(c.code)}')">👁️ نافذة التفاصيل</button>
+    </div>`).join('') || '<p style="color:#64748b">لا توجد حالات مسجلة في هذا الفرع</p>';
+  } else if(subTab === 'bt-schedules'){
+    wrap.innerHTML = bSch.map(s=>`<div class="case-card">
+      <b>📅 ${esc(s.date)} - ${esc(s.time||'')}</b> | ${esc(s.type)}
+      <div class="meta">${esc(s.title||'')} ${s.caseName ? '| الحالة: ' + esc(s.caseName) : ''} | المسؤول: ${esc(s.staffName||'—')}</div>
+      <button class="small blue" onclick="viewScheduleModal('${esc(s.id)}')">👁️ تفاصيل الموعد</button>
+    </div>`).join('') || '<p style="color:#64748b">لا توجد مواعيد مسجلة لهذا الفرع</p>';
+  } else if(subTab === 'bt-staff'){
+    wrap.innerHTML = bStaff.map(st=>`<div class="case-card">
+      <b>👥 ${esc(st.name)}</b> <span class="badge badge-blue">${esc(st.role)}</span>
+      <div class="meta">📞 ${esc(st.phone||'—')} | 🕒 ${esc(st.shift||'—')} | ${esc(st.status||'')}</div>
+      <button class="small blue" onclick="viewStaffModal('${esc(st.id)}')">👁️ تفاصيل الموظف</button>
+    </div>`).join('') || '<p style="color:#64748b">لا يوجد موظفون مسجلون لهذا الفرع</p>';
+  } else if(subTab === 'bt-events'){
+    wrap.innerHTML = bEvents.map(ev=>`<div class="case-card">
+      <b>🎉 ${esc(ev.name)}</b> <span class="badge badge-purple">${esc(ev.type)}</span>
+      <div class="meta">📅 ${esc(ev.date)} | 🎯 مستهدف: ${esc(ev.target||'—')}</div>
+      <button class="small purple" onclick="viewEventModal('${esc(ev.id)}')">👁️ تفاصيل المناسبة</button>
+    </div>`).join('') || '<p style="color:#64748b">لا توجد مناسبات مسجلة لهذا الفرع</p>';
+  }
+}
+
+function openBranchModal(branchName){
+  let bCases = cases.filter(c=>c.branch === branchName);
+  let bSch = schedules.filter(s=>s.branch === branchName);
+  let bStaff = staff.filter(s=>s.branch === branchName);
+  let bEvents = events.filter(e=>e.branch === branchName);
+  document.getElementById('modalDetailTitle').textContent = `🏢 تفاصيل فرع: ${branchName}`;
+  document.getElementById('modalCaseContent').innerHTML = `
+    <b>إجمالي الحالات:</b> ${bCases.length} (نشطة: ${bCases.filter(c=>c.status==='نشطة').length})<br>
+    <b>إجمالي المواعيد:</b> ${bSch.length}<br>
+    <b>إجمالي الموظفين:</b> ${bStaff.length}<br>
+    <b>إجمالي المناسبات:</b> ${bEvents.length}<hr>
+    <b>أسماء الحالات:</b><br>${esc(bCases.map(c=>`${c.code} - ${c.name} (${c.status})`).join(' | ') || 'لا يوجد')}<br><br>
+    <b>موظفو الفرع:</b><br>${esc(bStaff.map(s=>`${s.name} - ${s.role}`).join(' | ') || 'لا يوجد')}
+  `;
+  currentModalCase = null;
+  openModal('modalCase');
+}
+
+function showMainTab(id, navEl){
+  document.getElementById('sec-branch').style.display = 'none';
+  ['sec-case','sec-events','sec-schedules','sec-staff','sec-reports','sec-export'].forEach(s=>{
+    let e = document.getElementById(s);
+    if(e) e.style.display = s === id ? 'block' : 'none';
+  });
+  if(navEl && typeof navEl !== 'number'){
+    setNav(navEl);
+  } else if(typeof navEl === 'number'){
+    let btns = document.querySelectorAll('.bottom-nav button');
+    if(btns[navEl]) setNav(btns[navEl]);
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(id === 'sec-reports') generateReport();
+  if(id === 'sec-schedules') renderSchedules();
+  if(id === 'sec-staff') renderStaff();
+}
+
+function setNav(el){
+  document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.remove('active'));
+  if(el) el.classList.add('active');
+}
+
+function showCaseTab(tab){
+  ['ct-data','ct-diag','ct-follow','ct-custom'].forEach(t=>{
+    let e = document.getElementById(t);
+    if(e) e.style.display = t === tab ? 'block' : 'none';
+  });
+  ['btn-ct-data','btn-ct-diag','btn-ct-follow','btn-ct-custom'].forEach(b=>{
+    document.getElementById(b).classList.remove('active');
+  });
+  document.getElementById('btn-' + tab).classList.add('active');
+}
+
+function showPrepPhase(p){
+  currentPrepPhase = p;
+  ['btn-prep-before','btn-prep-during','btn-prep-after'].forEach(b=>{
+    document.getElementById(b).classList.remove('active');
+  });
+  document.getElementById('btn-prep-' + p).classList.add('active');
+  renderEventPrep();
+}
+
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+// ===== إدارة الحالات =====
+function genCode(){
+  let yr = new Date().getFullYear();
+  let maxNum = 0;
+  cases.forEach(c=>{
+    let m = String(c.code || '').match(/(\d+)$/);
+    if(m){
+      let n = parseInt(m[1], 10);
+      if(n > maxNum) maxNum = n;
+    }
+  });
+  return `CASE-${yr}-${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+function updateCodeField(){
+  if(!editingCaseCode){
+    document.getElementById('caseCode').value = genCode();
+    document.getElementById('caseFormTitle').textContent = '➕ إضافة حالة جديدة';
+  } else {
+    document.getElementById('caseCode').value = editingCaseCode;
+    document.getElementById('caseFormTitle').textContent = '✏️ تعديل ملف الحالة: ' + editingCaseCode;
+  }
+}
+
+function parseNational(){
+  let nat = document.getElementById('fNational').value.trim();
+  let box = document.getElementById('nationalParsed');
+  if(!nat){
+    box.textContent = 'اكتب الرقم القومي وهيتحلل هنا تلقائياً: تاريخ الميلاد + النوع + السن + المحافظة';
+    return;
+  }
+  if(!/^[0-9]+$/.test(nat)){
+    box.textContent = '❌ الرقم القومي يجب أن يحتوي على أرقام فقط';
+    return;
+  }
+  if(nat.length !== 14){
+    box.textContent = `اكتب 14 رقم كاملين عشان التحليل يشتغل (${nat.length}/14)`;
+    return;
+  }
+  let century = parseInt(nat[0], 10);
+  let yy = nat.substr(1, 2);
+  let mm = nat.substr(3, 2);
+  let dd = nat.substr(5, 2);
+  let year = (century === 2 ? 1900 : century === 3 ? 2000 : century === 4 ? 2100 : 2000) + parseInt(yy, 10);
+  let govCode = nat.substr(7, 2);
+  let gov = GOVS[govCode] || 'غير معروف';
+  let genderDigit = parseInt(nat[12], 10);
+  let gender = (genderDigit % 2 === 1) ? 'ذكر' : 'أنثى';
+  let birthStr = `${year}-${mm}-${dd}`;
+  document.getElementById('fBirth').value = birthStr;
+  document.getElementById('fGender').value = gender;
+  calcAgeFromBirth();
+  box.innerHTML = `✅ تم التحليل تلقائياً:<br>📅 تاريخ الميلاد: <b>${esc(dd)} / ${esc(mm)} / ${esc(year)}</b><br>👤 النوع: <b>${esc(gender)}</b><br>📍 المحافظة: <b>${esc(gov)}</b> (كود ${esc(govCode)})<br>🎂 السن: <b>${esc(document.getElementById('fAge').value)}</b> سنة`;
+}
+
+function calcAgeFromBirth(){
+  let b = document.getElementById('fBirth').value;
+  if(!b){ document.getElementById('fAge').value = ''; return; }
+  let parts = b.split('-');
+  if(parts.length !== 3) return;
+  let birth = new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, parseInt(parts[2],10));
+  let today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  let m = today.getMonth() - birth.getMonth();
+  if(m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+  document.getElementById('fAge').value = age >= 0 ? age : 0;
+}
+
+function updateStatusNote(){
+  let s = document.getElementById('fStatus').value;
+  let map = {
+    'نشطة': 'نشطة: بيحضر بانتظام وبيكمل برنامجه',
+    'انتظار': 'انتظار: مسجل لكن لسه مبدأش أو مستني مكان',
+    'منقطع': 'منقطع: توقف عن الحضور - يحتاج متابعة تليفونية',
+    'انهى برامجه': 'أنهى برامجه: خلص البرنامج بنجاح - متابعة دورية فقط'
+  };
+  document.getElementById('statusNote').textContent = map[s] || '';
+}
+
+function getServicesChecked(){
+  let a = [];
+  document.querySelectorAll('#servicesBox input:checked').forEach(c=>a.push(c.value));
+  return a.join(' - ');
+}
+
+function setServicesChecked(str){
+  let set = new Set(String(str || '').split(' - ').map(s=>s.trim()).filter(Boolean));
+  document.querySelectorAll('#servicesBox input').forEach(c=>{ c.checked = set.has(c.value); });
+}
+
+function addCustomField(){
+  let n = document.getElementById('customFieldName').value.trim();
+  let v = document.getElementById('customFieldValue').value.trim();
+  if(!n){ alert('اكتب اسم الحقل'); return; }
+  currentCustom.push({name:n, value:v});
+  document.getElementById('customFieldName').value = '';
+  document.getElementById('customFieldValue').value = '';
+  renderCustomFields();
+}
+
+function addPresetCustom(n, v){ currentCustom.push({name:n, value:v}); renderCustomFields(); }
+
+function renderCustomFields(){
+  document.getElementById('customFieldsList').innerHTML = currentCustom.map((f,i)=>
+    `<div class="case-card"><b>${esc(f.name)}:</b> ${esc(f.value)} <button class="small red" onclick="delCustom(${i})">حذف</button></div>`
+  ).join('') || '<p style="font-size:13px;color:#64748b">لسه مفيش حقول مخصصة</p>';
+}
+
+function delCustom(i){ currentCustom.splice(i,1); renderCustomFields(); }
+
+function clearCaseForm(resetEdit = false){
+  if(resetEdit) editingCaseCode = null;
+  ['fNational','fName','fBirth','fAge','fGuardian','fPhone','fPhone2','fAddress','fReason','fDoctor','fPlan','fStartDate','fEndDate','fLastFollow','fFollowNotes','fNextFollow'].forEach(id=>{
+    let e = document.getElementById(id);
+    if(e) e.value = '';
+  });
+  document.getElementById('fGender').value = 'غير محدد';
+  document.getElementById('fStatus').value = 'نشطة';
+  updateStatusNote();
+  document.getElementById('nationalParsed').textContent = 'اكتب الرقم القومي وهيتحلل هنا تلقائياً: تاريخ الميلاد + النوع + السن + المحافظة';
+  document.getElementById('formError').textContent = '';
+  setServicesChecked('');
+  currentCustom = [];
+  renderCustomFields();
+  updateCodeField();
+}
+
+function saveCase(mode){
+  let code = editingCaseCode || genCode();
+  let nat = document.getElementById('fNational').value.trim();
+  let name = document.getElementById('fName').value.trim();
+  let birth = document.getElementById('fBirth').value;
+  let gender = document.getElementById('fGender').value;
+  let age = document.getElementById('fAge').value;
+  let guardian = document.getElementById('fGuardian').value.trim();
+  let phone = document.getElementById('fPhone').value.trim();
+  let phone2 = document.getElementById('fPhone2').value.trim();
+  let address = document.getElementById('fAddress').value.trim();
+  let branch = document.getElementById('fBranch').value;
+  let status = document.getElementById('fStatus').value;
+  let reason = document.getElementById('fReason').value.trim();
+  let diag = document.getElementById('fDiag').value;
+  let referral = document.getElementById('fReferral').value;
+  let doctor = document.getElementById('fDoctor').value.trim();
+  let services = getServicesChecked();
+  let plan = document.getElementById('fPlan').value.trim();
+  let startDate = document.getElementById('fStartDate').value;
+  let endDate = document.getElementById('fEndDate').value;
+  let lastFollow = document.getElementById('fLastFollow').value;
+  let progress = document.getElementById('fProgress').value;
+  let followNotes = document.getElementById('fFollowNotes').value.trim();
+  let nextFollow = document.getElementById('fNextFollow').value;
+  let companion = document.getElementById('fCompanion').value;
+  let need = document.getElementById('fNeed').value;
+  let err = document.getElementById('formError');
+  err.textContent = '';
+
+  if(!name || !phone){
+    err.textContent = '❌ لازم تملى اسم الطفل ورقم الواتساب';
+    showCaseTab('ct-data');
+    return;
+  }
+  if(document.getElementById('autoValidate').checked){
+    if(nat && !/^[0-9]{14}$/.test(nat)){
+      err.textContent = '❌ الرقم القومي لازم 14 رقم';
+      showCaseTab('ct-data');
+      return;
+    }
+    if(!/^01[0-9]{9}$/.test(phone)){
+      err.textContent = '❌ رقم الواتساب لازم 11 رقم ويبدأ بـ 01';
+      showCaseTab('ct-data');
+      return;
+    }
+  }
+  if(document.getElementById('autoDedup').checked && nat){
+    let ex = cases.find(c => c.national === nat && c.code !== code);
+    if(ex){
+      err.textContent = `⚠️ الرقم القومي ده موجود قبل كده: ${ex.name} - كود ${ex.code}`;
+      return;
+    }
+  }
+
+  let existingIndex = cases.findIndex(c => c.code === code);
+  let oldDate = existingIndex >= 0 ? cases[existingIndex].date : (new Date().toLocaleDateString('ar-EG') + ' ' + new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}));
+
+  let rec = {
+    code, national:nat, name, birth, gender, age, guardian, phone, phone2, address, branch, status,
+    reason, diag, referral, doctor, services, plan, startDate, endDate, lastFollow, progress,
+    followNotes, nextFollow, companion, need,
+    custom:[...currentCustom],
+    isDraft: mode === 'draft',
+    date: oldDate,
+    updatedAt: new Date().toLocaleDateString('ar-EG')
+  };
+
+  if(existingIndex >= 0){
+    cases[existingIndex] = rec;
+    attendance.forEach(a=>{ if(a.caseCode === code){ a.caseName = name; a.casePhone = phone; } });
+    gifts.forEach(g=>{ if(g.caseCode === code){ g.caseName = name; g.casePhone = phone; } });
+    schedules.forEach(s=>{ if(s.caseCode === code){ s.caseName = name; } });
+  } else {
+    cases.unshift(rec);
+  }
+
+  editingCaseCode = null;
+  saveAll();
+  renderCases();
+  updateCodeField();
+  updateSelects();
+
+  if(mode === 'draft') showToast('📝 تم الحفظ كمسودة - ' + name);
+  else if(mode === 'addnew') showToast('✅ تم الحفظ - أضف حالة جديدة');
+  else if(mode === 'print'){ showToast('✅ تم الحفظ - جاري الطباعة'); printSingleCase(rec); }
+  else if(mode === 'whatsapp'){ showToast('✅ تم الحفظ - جاري فتح واتساب'); whatsappCase(rec); }
+  else showToast('✅ تم حفظ ملف الحالة - ' + name);
+
+  clearCaseForm(true);
+  if(navigator.vibrate) navigator.vibrate(80);
+}
+
+function getFilteredCases(){
+  let q = document.getElementById('searchCase').value.trim().toLowerCase();
+  let fs = document.getElementById('filterStatus').value;
+  let fb = document.getElementById('filterBranch').value;
+  let fd = document.getElementById('filterDiag').value;
+  let sort = document.getElementById('sortCases').value;
+
+  let list = cases.filter(c=>{
+    if(fs && c.status !== fs) return false;
+    if(fb && c.branch !== fb) return false;
+    if(fd && c.diag !== fd) return false;
+    if(q && !(
+      (c.name||'').toLowerCase().includes(q) ||
+      (c.code||'').toLowerCase().includes(q) ||
+      (c.national||'').includes(q) ||
+      (c.phone||'').includes(q) ||
+      (c.guardian||'').toLowerCase().includes(q)
+    )) return false;
+    return true;
+  });
+
+  if(sort === 'name') list.sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  if(sort === 'age') list.sort((a,b)=>(parseInt(a.age,10)||0)-(parseInt(b.age,10)||0));
+  if(sort === 'status') list.sort((a,b)=>a.status.localeCompare(b.status,'ar'));
+  return list;
+}
+
+function renderCases(){
+  let list = getFilteredCases();
+  document.getElementById('casesCount').textContent = list.length;
+  document.getElementById('casesList').innerHTML = list.map(c=>{
+    let badge = c.status==='نشطة' ? 'badge-green' : c.status==='انتظار' ? 'badge-yellow' : c.status==='منقطع' ? 'badge-red' : 'badge-blue';
+    let evCount = attendance.filter(a=>a.caseCode===c.code).length;
+    let giftCount = gifts.filter(g=>g.caseCode===c.code).length;
+    let schCount = schedules.filter(s=>s.caseCode===c.code).length;
+    return `<div class="case-card">
+      <b>${esc(c.code)} - ${esc(c.name)}</b>
+      <span class="badge ${badge}">${esc(c.status)}</span>
+      ${c.isDraft ? '<span class="badge badge-gray">مسودة</span>' : ''}
+      <div class="meta">🪪 ${esc(c.national||'—')} | 🎂 ${esc(c.age||'—')} سنة | ${esc(c.gender||'')} | 📅 ميلاد ${esc(c.birth||'—')}</div>
+      <div class="meta">👨‍👩‍👦 ولي الأمر: ${esc(c.guardian||'—')} | 📞 ${esc(c.phone||'—')} | 📍 ${esc(c.branch||'—')} - ${esc(c.address||'')}</div>
+      <div class="meta">🩺 ${esc(c.diag||'—')} | 🛠️ ${esc(c.services||'—')} | 📅 مواعيد: ${schCount} | 🎉 مناسبات: ${evCount} | 🎁 هدايا: ${giftCount}</div>
+      <div class="row-btns">
+        <button class="small blue" onclick="viewCase('${esc(c.code)}')">👁️ عرض كامل</button>
+        <button class="small" onclick="editCase('${esc(c.code)}')">✏️ تعديل</button>
+        <button class="small green" onclick="whatsappCaseByCode('${esc(c.code)}')">💬 واتساب</button>
+        <button class="small" onclick="callCase('${esc(c.phone)}')">📞 اتصال</button>
+        <button class="small red" onclick="deleteCase('${esc(c.code)}')">🗑️ حذف</button>
+      </div>
+    </div>`;
+  }).join('') || '<p style="text-align:center;color:#64748b">لا توجد حالات - اضغط + لإضافة أول حالة</p>';
+
+  document.getElementById('stTotal').textContent = cases.length;
+  document.getElementById('stActive').textContent = cases.filter(c=>c.status==='نشطة').length;
+  document.getElementById('stWait').textContent = cases.filter(c=>c.status==='انتظار').length;
+  document.getElementById('stCut').textContent = cases.filter(c=>c.status==='منقطع').length;
+  document.getElementById('stDone').textContent = cases.filter(c=>c.status==='انهى برامجه').length;
+  document.getElementById('stSchedules').textContent = schedules.length;
+  document.getElementById('stStaff').textContent = staff.length;
+  document.getElementById('stEvents').textContent = events.length;
+  document.getElementById('stGift').textContent = gifts.filter(g=>(g.giftReceived||'').includes('استلم')).length;
+  document.getElementById('stMeal').textContent = gifts.filter(g=>(g.mealReceived||'').includes('استلم')).length;
+}
+
+function callCase(phone){ if(phone) window.location.href = 'tel:' + phone; }
+
+function deleteCase(code){
+  if(confirm('حذف ملف الحالة ' + code + '؟')){
+    cases = cases.filter(c=>c.code !== code);
+    attendance = attendance.filter(a=>a.caseCode !== code);
+    gifts = gifts.filter(g=>g.caseCode !== code);
+    schedules = schedules.filter(s=>s.caseCode !== code);
+    if(editingCaseCode === code) editingCaseCode = null;
+    saveAll();
+    renderCases();
+    updateSelects();
+    updateCodeField();
+    showToast('🗑️ تم الحذف');
+  }
+}
+
+function deleteFilteredCases(){
+  let list = getFilteredCases();
+  if(!list.length){ alert('مفيش حالات معروضة'); return; }
+  if(!confirm('حذف ' + list.length + ' حالة معروضة؟')) return;
+  let codes = new Set(list.map(c=>c.code));
+  cases = cases.filter(c=>!codes.has(c.code));
+  attendance = attendance.filter(a=>!codes.has(a.caseCode));
+  gifts = gifts.filter(g=>!codes.has(g.caseCode));
+  schedules = schedules.filter(s=>!codes.has(s.caseCode));
+  saveAll();
+  renderCases();
+  updateSelects();
+  updateCodeField();
+  showToast('🗑️ تم حذف المعروض');
+}
+
+function editCase(code){
+  let c = cases.find(x=>x.code === code);
+  if(!c) return;
+  editingCaseCode = c.code;
+  updateCodeField();
+  document.getElementById('fNational').value = c.national || '';
+  document.getElementById('fName').value = c.name || '';
+  document.getElementById('fBirth').value = c.birth || '';
+  document.getElementById('fGender').value = c.gender || 'غير محدد';
+  document.getElementById('fAge').value = c.age || '';
+  document.getElementById('fGuardian').value = c.guardian || '';
+  document.getElementById('fPhone').value = c.phone || '';
+  document.getElementById('fPhone2').value = c.phone2 || '';
+  document.getElementById('fAddress').value = c.address || '';
+  document.getElementById('fBranch').value = c.branch || 'رشيد';
+  document.getElementById('fStatus').value = c.status || 'نشطة';
+  updateStatusNote();
+  document.getElementById('fReason').value = c.reason || '';
+  document.getElementById('fDiag').value = c.diag || 'اضطراب طيف التوحد';
+  document.getElementById('fReferral').value = c.referral || 'حضور مباشر دون طبيب محوّل';
+  document.getElementById('fDoctor').value = c.doctor || '';
+  setServicesChecked(c.services || '');
+  document.getElementById('fPlan').value = c.plan || '';
+  document.getElementById('fStartDate').value = c.startDate || '';
+  document.getElementById('fEndDate').value = c.endDate || '';
+  document.getElementById('fLastFollow').value = c.lastFollow || '';
+  document.getElementById('fProgress').value = c.progress || 'لم يبدأ بعد';
+  document.getElementById('fFollowNotes').value = c.followNotes || '';
+  document.getElementById('fNextFollow').value = c.nextFollow || '';
+  document.getElementById('fCompanion').value = c.companion || 'لا';
+  document.getElementById('fNeed').value = c.need || 'لا يوجد';
+  currentCustom = [...(c.custom || [])];
+  renderCustomFields();
+  showCaseTab('ct-data');
+  showMainTab('sec-case', 0);
+  window.scrollTo({top:0,behavior:'smooth'});
+  showToast('✏️ عدّل البيانات واضغط حفظ');
+}
+
+function viewCase(code){
+  let c = cases.find(x=>x.code === code);
+  if(!c) return;
+  currentModalCase = c;
+  let evs = attendance.filter(a=>a.caseCode === code);
+  let gs = gifts.filter(g=>g.caseCode === code);
+  let schs = schedules.filter(s=>s.caseCode === code);
+  document.getElementById('modalDetailTitle').textContent = `📁 ملف الحالة: ${c.name}`;
+  let txt = `<b>كود الحالة:</b> ${esc(c.code)}<br>
+<b>الاسم:</b> ${esc(c.name)}<br>
+<b>الرقم القومي:</b> ${esc(c.national||'—')}<br>
+<b>الميلاد:</b> ${esc(c.birth||'—')} - السن ${esc(c.age||'—')} - ${esc(c.gender||'')}<br>
+<b>ولي الأمر:</b> ${esc(c.guardian||'—')} - ${esc(c.phone||'—')} ${c.phone2 ? '- ' + esc(c.phone2) : ''}<br>
+<b>العنوان:</b> ${esc(c.address||'—')} - الفرع ${esc(c.branch||'—')}<br>
+<b>طبيعة الحالة:</b> ${esc(c.status)}<br>
+<b>التشخيص:</b> ${esc(c.diag)}<br>
+<b>محوّل من:</b> ${esc(c.referral)} - الطبيب ${esc(c.doctor||'—')}<br>
+<b>الخدمات:</b> ${esc(c.services||'—')}<br>
+<b>الخطة:</b> ${esc(c.plan||'—')}<br>
+<b>التقدم:</b> ${esc(c.progress||'')} - آخر متابعة ${esc(c.lastFollow||'—')} - القادمة ${esc(c.nextFollow||'—')}<br>
+<b>ملاحظات المتابعة:</b> ${esc(c.followNotes||'—')}<br>
+<b>سبب الزيارة:</b> ${esc(c.reason||'—')}<br>
+<b>حقول مخصصة:</b> ${esc((c.custom||[]).map(f=>f.name+': '+f.value).join(' | ') || 'لا يوجد')}<br>
+<b>المواعيد:</b> ${esc(schs.map(s=>`${s.date} ${s.time||''} (${s.type})`).join(' | ') || 'لا يوجد')}<br>
+<b>المناسبات:</b> ${esc(evs.map(e=>e.eventName+' ('+e.status+')').join(' | ') || 'لا يوجد')}<br>
+<b>الهدايا والوجبات:</b> ${esc(gs.map(g=>g.giftType+' - '+g.giftReceived+' - '+g.mealReceived).join(' | ') || 'لا يوجد')}`;
+  document.getElementById('modalCaseContent').innerHTML = txt;
+  document.getElementById('casePreviewBox').innerHTML = txt;
+  openModal('modalCase');
+}
+
+function printSingleCase(c){
+  let w = window.open('', '_blank');
+  if(!w){ alert('اسمح بفتح النوافذ المنبثقة للطباعة'); return; }
+  w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>ملف حالة - ${esc(c.name)}</title><style>body{font-family:Tahoma,Arial;padding:20px;line-height:1.8}</style></head><body><h2 style="text-align:center">ملف الحالة - قادرون باختلاف - البحيرة</h2><p><b>كود:</b> ${esc(c.code)}<br><b>الاسم:</b> ${esc(c.name)}<br><b>الرقم القومي:</b> ${esc(c.national||'—')}<br><b>الميلاد:</b> ${esc(c.birth||'—')} - <b>السن:</b> ${esc(c.age||'—')} - <b>النوع:</b> ${esc(c.gender||'')}<br><b>ولي الأمر:</b> ${esc(c.guardian||'—')} - ${esc(c.phone||'—')}<br><b>العنوان:</b> ${esc(c.address||'—')} - <b>الفرع:</b> ${esc(c.branch||'—')}<br><b>طبيعة الحالة:</b> ${esc(c.status)}<br><b>التشخيص:</b> ${esc(c.diag)}<br><b>الخدمات:</b> ${esc(c.services||'—')}<br><b>الخطة:</b> ${esc(c.plan||'—')}<br><b>التقدم:</b> ${esc(c.progress||'')}</p><hr><small>تصميم وتطوير أسامه الصماد 01069579757</small></body></html>`);
+  w.document.close();
+  w.print();
+}
+
+function printModalCase(){ if(currentModalCase) printSingleCase(currentModalCase); else printReport(); }
+function copyModalCase(){
+  navigator.clipboard.writeText(document.getElementById('modalCaseContent').innerText).then(()=>showToast('✅ تم نسخ التفاصيل'));
+}
+
+function whatsappCase(c){
+  let msg = `ملف الحالة - قادرون باختلاف\nكود: ${c.code}\nالاسم: ${c.name}\nالقومي: ${c.national||''}\nولي الأمر: ${c.guardian||''}\nالفرع: ${c.branch||''}\nطبيعة الحالة: ${c.status}\nالتشخيص: ${c.diag}\nالخدمات: ${c.services||''}`;
+  let phone = String(c.phone || '').replace(/[^0-9]/g, '').replace(/^0/, '20');
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+}
+
+function whatsappModalCase(){ if(currentModalCase) whatsappCase(currentModalCase); }
+function whatsappCaseByCode(code){ let c = cases.find(x=>x.code===code); if(c) whatsappCase(c); }
+function printCasePreview(){
+  let w = window.open('', '_blank');
+  if(!w) return;
+  w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Tahoma,Arial;padding:20px;line-height:1.8}</style></head><body>${document.getElementById('casePreviewBox').innerHTML}</body></html>`);
+  w.document.close();
+  w.print();
+}
+
+// ===== المناسبات =====
+function addEventCustom(){
+  let n = document.getElementById('evCustomName').value.trim();
+  let v = document.getElementById('evCustomValue').value.trim();
+  if(!n){ alert('اكتب اسم الحقل'); return; }
+  currentEventCustom.push({name:n, value:v});
+  document.getElementById('evCustomName').value = '';
+  document.getElementById('evCustomValue').value = '';
+  renderEventCustom();
+}
+
+function addPresetEventCustom(n, v){ currentEventCustom.push({name:n, value:v}); renderEventCustom(); }
+
+function renderEventCustom(){
+  document.getElementById('eventCustomList').innerHTML = currentEventCustom.map((f,i)=>
+    `<div class="case-card"><b>${esc(f.name)}:</b> ${esc(f.value)} <button class="small red" onclick="delEventCustom(${i})">حذف</button></div>`
+  ).join('') || '';
+}
+
+function delEventCustom(i){ currentEventCustom.splice(i,1); renderEventCustom(); }
+
+function addEvent(){
+  let name = document.getElementById('evName').value.trim();
+  let date = document.getElementById('evDate').value;
+  let branch = document.getElementById('evBranch').value;
+  let type = document.getElementById('evType').value;
+  let desc = document.getElementById('evDesc').value.trim();
+  let partners = document.getElementById('evPartners').value.trim();
+  let target = document.getElementById('evTarget').value;
+  let t1 = document.getElementById('evTimeStart').value;
+  let t2 = document.getElementById('evTimeEnd').value;
+  let err = document.getElementById('evError');
+  err.textContent = '';
+
+  if(!name || !date){ err.textContent = '❌ لازم اسم المناسبة وتاريخها'; return; }
+
+  let ev = {
+    id: 'EV-' + Date.now() + '-' + Math.floor(Math.random()*1000),
+    name, date, branch, type, desc, partners, target: target || '', timeStart: t1, timeEnd: t2,
+    custom: [...currentEventCustom],
+    prep: {
+      before: ["تجهيز القاعة والكراسي","تأكيد القافلة الطبية","تأكيد الثقافة والمكتبة","طباعة كشف الحضور","تجهيز الهدايا والوجبات"].map(t=>({text:t, done:false})),
+      during: ["استقبال الحالات وتسجيل الحضور","بدء القافلة الطبية","بدء الفقرات الثقافية","توزيع الهدايا والوجبات","توثيق بالصور والفيديو"].map(t=>({text:t, done:false})),
+      after: ["حصر الحضور والغياب","حصر الهدايا المتبقية","كتابة تقرير المناسبة","إرسال التقرير للمديرية","تنظيف القاعة"].map(t=>({text:t, done:false}))
+    },
+    created: new Date().toLocaleDateString('ar-EG')
+  };
+
+  events.unshift(ev);
+  currentEventCustom = [];
+  renderEventCustom();
+  saveAll();
+  renderEvents();
+  updateSelects(ev.id);
+  renderCases();
+  ['evName','evDesc','evPartners','evTarget'].forEach(id=>document.getElementById(id).value = '');
+  showToast('✅ تم إضافة مناسبة: ' + name);
+}
+
+function viewEventModal(id){
+  let e = events.find(x=>x.id === id);
+  if(!e) return;
+  currentModalCase = null;
+  document.getElementById('modalDetailTitle').textContent = `🎉 مناسبة: ${e.name}`;
+  document.getElementById('modalCaseContent').innerHTML = `
+    <b>التاريخ:</b> ${esc(e.date)} | <b>الفرع:</b> ${esc(e.branch)} | <b>النوع:</b> ${esc(e.type)}<br>
+    <b>الوقت:</b> ${esc(e.timeStart||'—')} - ${esc(e.timeEnd||'—')} | <b>المستهدف:</b> ${esc(e.target||'—')}<br>
+    <b>الوصف:</b> ${esc(e.desc||'—')}<br>
+    <b>الشركاء:</b> ${esc(e.partners||'—')}<br>
+    <b>حقول مخصصة:</b> ${esc((e.custom||[]).map(f=>f.name+': '+f.value).join(' | ') || 'لا يوجد')}
+  `;
+  openModal('modalCase');
+}
+
+function renderEvents(){
+  document.getElementById('eventsCount').textContent = events.length;
+  document.getElementById('eventsList').innerHTML = events.map(e=>{
+    let att = attendance.filter(a=>a.eventId === e.id);
+    let ok = att.filter(a=>a.status.includes('موافق')).length;
+    let giftC = gifts.filter(g=>g.eventId === e.id).length;
+    let totalPrep = 0, donePrep = 0;
+    ['before','during','after'].forEach(ph=>{ (e.prep[ph]||[]).forEach(x=>{ totalPrep++; if(x.done) donePrep++; }); });
+    let prepPct = totalPrep ? Math.round(donePrep / totalPrep * 100) : 0;
+
+    return `<div class="case-card">
+      <b>${esc(e.name)}</b> <span class="badge badge-purple">${esc(e.type)}</span><br>
+      <span class="meta">📅 ${esc(e.date)} | 📍 ${esc(e.branch)} | 🕐 ${esc(e.timeStart||'')} - ${esc(e.timeEnd||'')} | 🎯 مستهدف ${esc(e.target||'—')} | ✅ موافق ${ok} من ${att.length} | 🎁 توزيع ${giftC} | 🛠️ تجهيز ${prepPct}%</span><br>
+      <span class="meta">${esc(e.desc||'')} ${e.partners ? '| شركاء: ' + esc(e.partners) : ''} ${e.custom && e.custom.length ? '| حقول مخصصة: ' + esc(e.custom.map(f=>f.name+': '+f.value).join(' | ')) : ''}</span>
+      <div class="row-btns">
+        <button class="small gray" onclick="viewEventModal('${esc(e.id)}')">👁️ تفاصيل</button>
+        <button class="small blue" onclick="selectEventForAttendance('${esc(e.id)}')">✅ موافقات</button>
+        <button class="small orange" onclick="selectEventForPrep('${esc(e.id)}')">🛠️ تجهيزات</button>
+        <button class="small pink" onclick="selectEventForGift('${esc(e.id)}')">🎁 توزيع</button>
+        <button class="small green" onclick="exportSingleEvent('${esc(e.id)}')">📦 تصدير</button>
+        <button class="small red" onclick="deleteEvent('${esc(e.id)}')">حذف</button>
+      </div>
+    </div>`;
+  }).join('') || '<p style="color:#64748b">لا توجد مناسبات - أضف أول مناسبة فوق</p>';
+}
+
+function deleteEvent(id){
+  if(confirm('حذف المناسبة وموافقاتها وتوزيعها؟')){
+    events = events.filter(e=>e.id !== id);
+    attendance = attendance.filter(a=>a.eventId !== id);
+    gifts = gifts.filter(g=>g.eventId !== id);
+    saveAll();
+    renderEvents();
+    updateSelects();
+    renderCases();
+    showToast('🗑️ تم حذف المناسبة');
+  }
+}
+
+function selectEventForAttendance(id){ document.getElementById('attEvent').value = id; renderAttendance(); showToast('✅ اخترت المناسبة للموافقات'); }
+function selectEventForPrep(id){ document.getElementById('prepEvent').value = id; renderEventPrep(); showToast('✅ اخترت المناسبة للتجهيزات'); }
+function selectEventForGift(id){ document.getElementById('giftEvent').value = id; showToast('✅ اخترت المناسبة للتوزيع'); }
+
+function updateSelects(preferredEventId = null){
+  let prevEv = preferredEventId || document.getElementById('attEvent').value;
+  let evOpts = events.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} - ${esc(e.date)}</option>`).join('');
+  ['attEvent','prepEvent','giftEvent','reportEvent'].forEach(id=>{
+    let el = document.getElementById(id);
+    if(el){
+      let cur = id === 'attEvent' && prevEv ? prevEv : el.value;
+      el.innerHTML = evOpts || '<option value="">لا توجد مناسبات</option>';
+      if(cur && events.some(e=>e.id === cur)) el.value = cur;
+    }
+  });
+
+  let caseOpts = cases.map(c=>`<option value="${esc(c.code)}">${esc(c.code)} - ${esc(c.name)}</option>`).join('');
+  ['attCase','giftCase','reportCase','schCase'].forEach(id=>{
+    let el = document.getElementById(id);
+    if(el){
+      let cur = el.value;
+      el.innerHTML = caseOpts || '<option value="">لا توجد حالات</option>';
+      if(cur && cases.some(c=>c.code === cur)) el.value = cur;
+    }
+  });
+
+  let staffOpts = '<option value="">غير محدد</option>' + staff.map(st=>`<option value="${esc(st.name)}">${esc(st.name)} (${esc(st.role)})</option>`).join('');
+  let schStaffEl = document.getElementById('schStaff');
+  if(schStaffEl){
+    let curS = schStaffEl.value;
+    schStaffEl.innerHTML = staffOpts;
+    if(curS) schStaffEl.value = curS;
+  }
+}
+
+function addAttendance(){
+  let evId = document.getElementById('attEvent').value;
+  let caseCode = document.getElementById('attCase').value;
+  let status = document.getElementById('attStatus').value;
+  let notes = document.getElementById('attNotes').value.trim();
+  if(!evId || !caseCode){ alert('اختر المناسبة والحالة'); return; }
+  let ev = events.find(e=>e.id === evId);
+  let c = cases.find(x=>x.code === caseCode);
+  let existing = attendance.find(a=>a.eventId === evId && a.caseCode === caseCode);
+  if(existing){
+    existing.status = status;
+    existing.notes = notes;
+    showToast('🔄 تم تحديث موافقة ' + c.name);
+  } else {
+    attendance.unshift({
+      eventId: evId, eventName: ev.name, eventDate: ev.date,
+      caseCode, caseName: c.name, casePhone: c.phone,
+      status, notes, date: new Date().toLocaleDateString('ar-EG')
+    });
+    showToast('✅ تم تسجيل موافقة ' + c.name);
+  }
+  document.getElementById('attNotes').value = '';
+  saveAll();
+  renderAttendance();
+  renderCases();
+  renderEvents();
+}
+
+function addAllActiveToEvent(){
+  let evId = document.getElementById('attEvent').value;
+  if(!evId){ alert('اختر المناسبة الأول'); return; }
+  let ev = events.find(e=>e.id === evId);
+  let active = cases.filter(c=>c.status === 'نشطة');
+  let added = 0;
+  active.forEach(c=>{
+    if(!attendance.find(a=>a.eventId === evId && a.caseCode === c.code)){
+      attendance.push({
+        eventId: evId, eventName: ev.name, eventDate: ev.date,
+        caseCode: c.code, caseName: c.name, casePhone: c.phone,
+        status: 'انتظار التأكيد ⏳', notes: 'أضيفت تلقائياً - كل النشطة',
+        date: new Date().toLocaleDateString('ar-EG')
+      });
+      added++;
+    }
+  });
+  saveAll();
+  renderAttendance();
+  renderCases();
+  renderEvents();
+  showToast('✅ تم إضافة ' + added + ' حالة نشطة للمناسبة');
+}
+
+function renderAttendance(){
+  let evId = document.getElementById('attEvent').value;
+  let list = attendance.filter(a=>!evId || a.eventId === evId);
+  let okCount = list.filter(a=>a.status.includes('موافق')).length;
+  let noCount = list.filter(a=>a.status.includes('معتذر')).length;
+  document.getElementById('attendanceList').innerHTML =
+    `<b>موافقات المناسبة المختارة: ${list.length} حالة - موافق: ${okCount} - معتذر: ${noCount}</b>` +
+    list.map(a=>`<div class="case-card">
+      <b>${esc(a.caseName)}</b> - ${esc(a.status)}<br>
+      <span class="meta">📞 ${esc(a.casePhone||'')} ${a.notes ? '| ' + esc(a.notes) : ''}</span>
+      <div class="row-btns">
+        <button class="small green" onclick="callCase('${esc(a.casePhone)}')">📞 اتصال</button>
+        <button class="small red" onclick="delAttendance('${esc(a.eventId)}','${esc(a.caseCode)}')">حذف</button>
+      </div>
+    </div>`).join('') || '<p style="color:#64748b">لا توجد موافقات لهذه المناسبة</p>';
+}
+
+function delAttendance(evId, caseCode){
+  attendance = attendance.filter(a=>!(a.eventId === evId && a.caseCode === caseCode));
+  saveAll();
+  renderAttendance();
+  renderCases();
+  renderEvents();
+}
+
+function renderEventPrep(){
+  let evId = document.getElementById('prepEvent').value;
+  let ev = events.find(e=>e.id === evId);
+  if(!ev){ document.getElementById('prepPhaseList').innerHTML = '<p style="color:#64748b">اختر مناسبة</p>'; return; }
+  let list = ev.prep[currentPrepPhase] || [];
+  let done = list.filter(x=>x.done).length;
+  let pct = list.length ? Math.round(done / list.length * 100) : 0;
+  document.getElementById('prepPhasePercent').textContent = `${pct}% - ${done}/${list.length}`;
+  document.getElementById('prepPhaseList').innerHTML = list.map((x,i)=>
+    `<div class="check-item ${x.done ? 'done' : ''}">
+      <input type="checkbox" ${x.done ? 'checked' : ''} onchange="togglePrepPhase(${i})">
+      <span style="flex:1">${esc(x.text)}</span>
+      <button class="small red" onclick="delPrepPhase(${i})">حذف</button>
+    </div>`
+  ).join('') || '<p style="color:#64748b">لا توجد بنود في هذه المرحلة</p>';
+}
+
+function togglePrepPhase(i){
+  let evId = document.getElementById('prepEvent').value;
+  let ev = events.find(e=>e.id === evId);
+  if(!ev) return;
+  ev.prep[currentPrepPhase][i].done = !ev.prep[currentPrepPhase][i].done;
+  saveAll();
+  renderEventPrep();
+  renderEvents();
+}
+
+function delPrepPhase(i){
+  let evId = document.getElementById('prepEvent').value;
+  let ev = events.find(e=>e.id === evId);
+  if(!ev) return;
+  ev.prep[currentPrepPhase].splice(i,1);
+  saveAll();
+  renderEventPrep();
+  renderEvents();
+}
+
+function addPrepPhaseItem(){
+  let v = document.getElementById('newPrepPhaseItem').value.trim();
+  if(!v) return;
+  let evId = document.getElementById('prepEvent').value;
+  let ev = events.find(e=>e.id === evId);
+  if(!ev){ alert('اختر المناسبة'); return; }
+  ev.prep[currentPrepPhase].push({text:v, done:false});
+  document.getElementById('newPrepPhaseItem').value = '';
+  saveAll();
+  renderEventPrep();
+  renderEvents();
+}
+
+function exportEventPrep(){
+  let evId = document.getElementById('prepEvent').value;
+  let ev = events.find(e=>e.id === evId);
+  if(!ev){ alert('اختر المناسبة'); return; }
+  let rows = [['تجهيزات المناسبة - ' + ev.name], ['التاريخ: ' + ev.date + ' - الفرع: ' + ev.branch], []];
+  ['before','during','after'].forEach(ph=>{
+    let label = ph==='before' ? 'قبل المناسبة' : ph==='during' ? 'أثناء المناسبة' : 'بعد المناسبة';
+    rows.push([label]);
+    (ev.prep[ph]||[]).forEach(x=>rows.push([x.text, x.done ? 'تم ✅' : 'لم يتم ❌']));
+    rows.push([]);
+  });
+  let ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:60},{wch:20}];
+  let wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'تجهيزات');
+  XLSX.writeFile(wb, `تجهيزات_${ev.name}.xlsx`);
+  showToast('✅ تم تصدير التجهيزات');
+}
+
+function copyEventPrep(){
+  let evId = document.getElementById('prepEvent').value;
+  let ev = events.find(e=>e.id === evId);
+  if(!ev) return;
+  let txt = `تجهيزات ${ev.name} - ${ev.date}\n\n` + ['before','during','after'].map(ph=>{
+    let label = ph==='before' ? 'قبل' : ph==='during' ? 'أثناء' : 'بعد';
+    return label + ':\n' + (ev.prep[ph]||[]).map(x=>`- ${x.text} - ${x.done ? 'تم ✅' : 'لم يتم ❌'}`).join('\n');
+  }).join('\n\n');
+  navigator.clipboard.writeText(txt).then(()=>showToast('✅ تم نسخ التجهيزات'));
+}
+
+// ===== التوزيع =====
+function addGift(){
+  let evId = document.getElementById('giftEvent').value;
+  let caseCode = document.getElementById('giftCase').value;
+  if(!evId || !caseCode){ alert('اختر المناسبة والحالة'); return; }
+  let ev = events.find(e=>e.id === evId);
+  let c = cases.find(x=>x.code === caseCode);
+  let rec = {
+    eventId: evId, eventName: ev.name, eventDate: ev.date,
+    caseCode, caseName: c.name, casePhone: c.phone,
+    giftType: document.getElementById('giftType').value,
+    giftSize: document.getElementById('giftSize').value,
+    giftReceived: document.getElementById('giftReceived').value,
+    mealType: document.getElementById('mealType').value,
+    mealReceived: document.getElementById('mealReceived').value,
+    signer: document.getElementById('giftSigner').value.trim() || 'لم يوقع',
+    time: new Date().toLocaleDateString('ar-EG') + ' ' + new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})
+  };
+  let idx = gifts.findIndex(g=>g.eventId === evId && g.caseCode === caseCode);
+  if(idx >= 0) gifts[idx] = rec; else gifts.unshift(rec);
+  saveAll();
+  renderGiftsList();
+  renderCases();
+  renderEvents();
+  showToast('✅ تم تسجيل استلام لـ ' + c.name);
+}
+
+function renderGiftsList(){
+  document.getElementById('giftsList').innerHTML = gifts.map(g=>
+    `<div class="case-card">
+      <b>${esc(g.caseName)}</b> - ${esc(g.eventName)}<br>
+      <span class="meta">🎁 ${esc(g.giftType)} (${esc(g.giftSize)}) - ${esc(g.giftReceived)} | 🍱 ${esc(g.mealType)} - ${esc(g.mealReceived)} | ✍️ ${esc(g.signer)} | ${esc(g.time)}</span>
+      <div class="row-btns"><button class="small red" onclick="delGift('${esc(g.eventId)}','${esc(g.caseCode)}')">حذف</button></div>
+    </div>`
+  ).join('') || '<p style="color:#64748b">لسه مفيش توزيع</p>';
+}
+
+function delGift(evId, caseCode){
+  gifts = gifts.filter(g=>!(g.eventId === evId && g.caseCode === caseCode));
+  saveAll();
+  renderGiftsList();
+  renderCases();
+  renderEvents();
+}
+
+function exportGiftExcel(){
+  if(!gifts.length){ alert('مفيش توزيع'); return; }
+  let data = [['كشف توزيع الهدايا والوجبات - قادرون باختلاف'], [], ['الاسم','كود الحالة','المناسبة','التاريخ','نوع الهدية','المقاس','استلم هدية؟','نوع الوجبة','استلم وجبة؟','المستلم','وقت التوزيع'],
+    ...gifts.map(g=>[g.caseName,g.caseCode,g.eventName,g.eventDate,g.giftType,g.giftSize,g.gift
