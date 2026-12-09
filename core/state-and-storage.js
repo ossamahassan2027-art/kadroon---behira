@@ -1,4 +1,5 @@
 import {
+  BRANCH_DIRECTORY_DEFAULTS,
   COPYRIGHT_TEXT,
   DEFAULT_APP_SETTINGS,
   DEFAULT_CLOUD_CONFIG,
@@ -6,11 +7,14 @@ import {
   OFFICIAL_DECISION_REF,
   OFFICIAL_SPECIALTIES,
   OFFICIAL_STAFF_ROSTER,
+  buildDefaultBranchAccounts,
   createDefaultWorkHoursConfig,
+  getOrCreateDeviceId,
   getStoredCustomBranches,
   getTodayISO,
   normalizeBranchName,
   parseEditionFromUrlOrStorage,
+  sanitizeFirestoreDocId,
 } from '../config/branches-and-cloud.js';
 import {
   enqueueOfflineSyncMutation,
@@ -118,6 +122,39 @@ function loadInitialStaff() {
   return seeded;
 }
 
+function loadInitialBranchAccounts() {
+  const defaults = buildDefaultBranchAccounts();
+  const saved = safeJsonParse('casefile_branch_accounts', []);
+  if (!Array.isArray(saved) || saved.length === 0) {
+    safeSetStorage('casefile_branch_accounts', JSON.stringify(defaults));
+    return defaults;
+  }
+  const byKey = new Map();
+  defaults.forEach((d) => byKey.set(d.branchKey, { ...d }));
+  saved.forEach((s) => {
+    if (!s || typeof s !== 'object') return;
+    const key = normalizeBranchName(s.branchKey || s.branch || s.displayName || '');
+    if (!key) return;
+    const prev = byKey.get(key) || {};
+    byKey.set(key, {
+      docId: s.docId || prev.docId || sanitizeFirestoreDocId(key),
+      branchKey: key,
+      displayName: String(s.displayName || prev.displayName || key).trim(),
+      editionType: s.editionType || prev.editionType || (key === 'الإدارة المركزية' ? 'central' : 'branch'),
+      holderName: s.holderName || prev.holderName || '',
+      username: String(s.username || prev.username || 'branch_user').trim(),
+      password: String(s.password || prev.password || 'Kdr#2026').trim(),
+      activeDevices: Array.isArray(s.activeDevices) ? s.activeDevices : prev.activeDevices || [],
+      revokedDeviceIds: Array.isArray(s.revokedDeviceIds) ? s.revokedDeviceIds : prev.revokedDeviceIds || [],
+      lastBuildId: s.lastBuildId || prev.lastBuildId || '',
+      lastLaunchUrl: s.lastLaunchUrl || prev.lastLaunchUrl || '',
+      updatedBy: s.updatedBy || prev.updatedBy || 'النظام',
+      updatedAtMs: Number(s.updatedAtMs) || prev.updatedAtMs || Date.now(),
+    });
+  });
+  return [...byKey.values()];
+}
+
 export const state = {
   cases: migrateCaseBranches(safeJsonParse('casefile_cases', [])),
   events: migrateCaseBranches(safeJsonParse('casefile_events', [])),
@@ -161,6 +198,9 @@ export const state = {
     reason: '',
   },
   editionConfig: parseEditionFromUrlOrStorage(),
+  branchAccounts: loadInitialBranchAccounts(),
+  deviceId: getOrCreateDeviceId(),
+  deviceRevoked: false,
   tombstones: safeJsonParse('casefile_tombstones', {}),
   quotaFallbackActive: false,
   lastSyncState: 'idle',
@@ -200,9 +240,233 @@ export const state = {
 
 let refreshCallback = null;
 let cloudEngineBridge = null;
+let firestoreBridge = null;
+const syncedCasesHashMap = new Map();
+let casesFirestoreSyncTimer = null;
+let isMergingRemoteCases = false;
 
 export function registerCloudEngineBridge(bridge) {
   cloudEngineBridge = bridge && typeof bridge === 'object' ? bridge : null;
+}
+
+export function registerFirestoreBridge(bridge) {
+  firestoreBridge = bridge && typeof bridge === 'object' ? bridge : null;
+}
+
+function hashCaseObject(rec) {
+  try {
+    return fastContentHash(JSON.stringify(rec || {}));
+  } catch {
+    return String(Date.now());
+  }
+}
+
+export function seedSyncedCasesHashes(casesList = []) {
+  (Array.isArray(casesList) ? casesList : []).forEach((c) => {
+    if (c?.code) syncedCasesHashMap.set(String(c.code), hashCaseObject(c));
+  });
+}
+
+export function mergeCasesFromFirestoreCollection(remoteCases = []) {
+  const incoming = Array.isArray(remoteCases) ? remoteCases : [];
+  const tombstones = state.tombstones?.cases || {};
+  const mergedMap = new Map();
+
+  const localList = Array.isArray(state.cases) ? state.cases : [];
+  localList.forEach((loc) => {
+    if (!loc?.code) return;
+    const code = String(loc.code);
+    const delAt = Number(tombstones[code]) || 0;
+    const locTs = Number(loc.updatedAtMs) || 0;
+    if (delAt > 0 && delAt >= locTs) return;
+    mergedMap.set(code, loc.branch ? { ...loc, branch: normalizeBranchName(loc.branch) } : { ...loc });
+  });
+
+  let changed = false;
+  const remoteCodes = new Map();
+
+  incoming.forEach((rem) => {
+    if (!rem?.code) return;
+    const code = String(rem.code);
+    const remTs = Number(rem.updatedAtMs) || 0;
+    const delAt = Number(tombstones[code]) || 0;
+    if (delAt > 0 && delAt >= remTs) {
+      if (firestoreBridge?.deleteCaseFromFirestore) {
+        Promise.resolve(firestoreBridge.deleteCaseFromFirestore(code)).catch(() => {});
+      }
+      return;
+    }
+    const normalized = rem.branch ? { ...rem, branch: normalizeBranchName(rem.branch) } : { ...rem };
+    remoteCodes.set(code, normalized);
+    syncedCasesHashMap.set(code, hashCaseObject(normalized));
+
+    const loc = mergedMap.get(code);
+    if (!loc) {
+      mergedMap.set(code, normalized);
+      changed = true;
+      return;
+    }
+    const locTs = Number(loc.updatedAtMs) || 0;
+    if (remTs > locTs) {
+      mergedMap.set(code, normalized);
+      changed = true;
+    }
+  });
+
+  let localOnlyOrNewerCount = 0;
+  mergedMap.forEach((rec, code) => {
+    const rem = remoteCodes.get(code);
+    if (!rem) {
+      localOnlyOrNewerCount += 1;
+    } else if ((Number(rec.updatedAtMs) || 0) > (Number(rem.updatedAtMs) || 0)) {
+      localOnlyOrNewerCount += 1;
+    }
+  });
+
+  if (changed) {
+    state.cases = [...mergedMap.values()].sort(
+      (a, b) => (Number(b.updatedAtMs) || 0) - (Number(a.updatedAtMs) || 0)
+    );
+  }
+
+  return { changed, localOnlyOrNewerCount, totalMerged: mergedMap.size };
+}
+
+export async function syncCasesDirectToFirestore(casesList = state.cases, { forceAll = false } = {}) {
+  if (!firestoreBridge?.syncCasesCollectionToFirestore) {
+    return { ok: false, reason: 'firestore_unready' };
+  }
+  const list = Array.isArray(casesList) ? casesList.filter((c) => c && c.code) : [];
+  const toSync = forceAll
+    ? list
+    : list.filter((c) => syncedCasesHashMap.get(String(c.code)) !== hashCaseObject(c));
+
+  if (!toSync.length) {
+    return { ok: true, synced: 0, skippedUpToDate: true };
+  }
+
+  const res = await firestoreBridge.syncCasesCollectionToFirestore(toSync);
+  if (res?.ok) {
+    toSync.forEach((c) => syncedCasesHashMap.set(String(c.code), hashCaseObject(c)));
+  }
+  return res;
+}
+
+export function scheduleDirectCasesFirestoreSync(delayMs = 150) {
+  if (typeof window === 'undefined' || !firestoreBridge?.syncCasesCollectionToFirestore) return;
+  clearTimeout(casesFirestoreSyncTimer);
+  casesFirestoreSyncTimer = setTimeout(() => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    syncCasesDirectToFirestore(state.cases, { forceAll: false }).catch(() => {});
+  }, delayMs);
+}
+
+export async function loadCasesDirectFromFirestore({ merge = true } = {}) {
+  if (!firestoreBridge?.loadCasesFromFirestore) {
+    return { ok: false, reason: 'firestore_unready', cases: [] };
+  }
+  const res = await firestoreBridge.loadCasesFromFirestore();
+  if (!res?.ok || !Array.isArray(res.cases)) {
+    return res || { ok: false, cases: [] };
+  }
+  if (!merge) {
+    return res;
+  }
+
+  const mergeRes = mergeCasesFromFirestoreCollection(res.cases);
+  if (mergeRes.changed) {
+    isMergingRemoteCases = true;
+    try {
+      saveAll(false, ['cases'], { force: true });
+      refreshAllViews();
+    } finally {
+      isMergingRemoteCases = false;
+    }
+  }
+  if (mergeRes.localOnlyOrNewerCount > 0) {
+    syncCasesDirectToFirestore(state.cases, { forceAll: false }).catch(() => {});
+  }
+  return { ...res, ...mergeRes };
+}
+
+export function getBranchDisplayName(branchName) {
+  const norm = normalizeBranchName(branchName || '');
+  const list = Array.isArray(state?.branchAccounts) ? state.branchAccounts : [];
+  const found = list.find((b) => normalizeBranchName(b.branchKey) === norm);
+  return found?.displayName || norm;
+}
+
+export function mergeRemoteBranchAccounts(remoteList = []) {
+  const incoming = Array.isArray(remoteList) ? remoteList : [];
+  if (!incoming.length) return false;
+  const defaults = buildDefaultBranchAccounts();
+  const byKey = new Map();
+  defaults.forEach((d) => byKey.set(d.branchKey, { ...d }));
+  (Array.isArray(state.branchAccounts) ? state.branchAccounts : []).forEach((loc) => {
+    const k = normalizeBranchName(loc.branchKey || '');
+    if (k) byKey.set(k, { ...loc, branchKey: k });
+  });
+  let changed = false;
+  incoming.forEach((rem) => {
+    if (!rem || typeof rem !== 'object') return;
+    const k = normalizeBranchName(rem.branchKey || '');
+    if (!k) return;
+    const loc = byKey.get(k);
+    const remTs = Number(rem.updatedAtMs) || 0;
+    const locTs = Number(loc?.updatedAtMs) || 0;
+    if (!loc || remTs >= locTs) {
+      byKey.set(k, {
+        ...(loc || {}),
+        ...rem,
+        docId: rem.docId || loc?.docId || sanitizeFirestoreDocId(k),
+        branchKey: k,
+      });
+      changed = true;
+    }
+  });
+  if (changed) {
+    state.branchAccounts = [...byKey.values()];
+    safeSetStorage('casefile_branch_accounts', JSON.stringify(state.branchAccounts));
+    idbPutCollection('branchAccounts', state.branchAccounts, Date.now());
+  }
+  return changed;
+}
+
+export function isCurrentDeviceRevoked() {
+  const cfg = state.editionConfig || {};
+  const devId = state.deviceId || getOrCreateDeviceId();
+  if (cfg.editionType === 'developer' && cfg.allowGenerator && !cfg.editionLocked) return false;
+  const accounts = Array.isArray(state.branchAccounts) ? state.branchAccounts : [];
+  const normBranch = normalizeBranchName(cfg.branch || '');
+  const matched = accounts.find((acc) => {
+    if (cfg.editionType === 'central' || cfg.editionType === 'central_mohamed_salah' || cfg.editionType === 'central_nesreen_riad') {
+      return acc.branchKey === 'الإدارة المركزية';
+    }
+    return acc.branchKey === normBranch;
+  });
+  const revokedList = Array.isArray(matched?.revokedDeviceIds) ? matched.revokedDeviceIds : [];
+  const isRevoked = revokedList.includes(devId);
+  state.deviceRevoked = isRevoked;
+  return isRevoked;
+}
+
+export async function syncBranchRecordNow(branchRec, actorName = 'أسامة الصماد') {
+  if (!branchRec) return { ok: false };
+  safeSetStorage('casefile_branch_accounts', JSON.stringify(state.branchAccounts));
+  idbPutCollection('branchAccounts', state.branchAccounts, Date.now());
+  if (firestoreBridge?.syncBranchRecordToFirestore) {
+    return firestoreBridge.syncBranchRecordToFirestore(branchRec, actorName);
+  }
+  return { ok: false, reason: 'firestore_unready' };
+}
+
+export async function syncAllBranchesNow(actorName = 'أسامة الصماد') {
+  safeSetStorage('casefile_branch_accounts', JSON.stringify(state.branchAccounts));
+  idbPutCollection('branchAccounts', state.branchAccounts, Date.now());
+  if (firestoreBridge?.syncAllBranchesToFirestore) {
+    return firestoreBridge.syncAllBranchesToFirestore(state.branchAccounts, actorName);
+  }
+  return { ok: false, reason: 'firestore_unready' };
 }
 
 export function trackDeletionTombstone(collection, recordKey) {
@@ -216,6 +480,10 @@ export function trackDeletionTombstone(collection, recordKey) {
   safeSetStorage('casefile_tombstones', JSON.stringify(state.tombstones));
   idbPutCollection('tombstones', state.tombstones, ts);
   markCollectionDirty(collection);
+  if (collection === 'cases' && firestoreBridge?.deleteCaseFromFirestore) {
+    syncedCasesHashMap.delete(String(recordKey));
+    Promise.resolve(firestoreBridge.deleteCaseFromFirestore(String(recordKey))).catch(() => {});
+  }
 }
 
 export function registerRefreshCallback(fn) {
@@ -272,7 +540,9 @@ export function inspectFirebaseReadiness() {
   const enabled = Boolean(cfg.enabled);
   const validUrl = isValidFirebaseDbUrl(rawUrl);
   const configured = Boolean(rawUrl && validUrl);
-  const sdkPresent = typeof window !== 'undefined' && Boolean(window.firebase || window.__FIREBASE_CONFIG__);
+  const fsStatus = typeof window !== 'undefined' ? window.__FIRESTORE_STATUS__ || null : null;
+  const firestoreConfigured = Boolean(fsStatus?.configured);
+  const sdkPresent = typeof window !== 'undefined' && Boolean(window.firebase || window.__FIREBASE_CONFIG__ || firestoreConfigured);
   const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
   const probe = state.firebaseStatus || {};
 
@@ -283,7 +553,31 @@ export function inspectFirebaseReadiness() {
   let explanation =
     'لا توجد إعدادات أو مفاتيح اتصال صالحة لـ Firebase حالياً. يعمل التطبيق بكفاءة كاملة عبر الحفظ التلقائي الفوري في ذاكرة الجهاز المحلية (LocalStorage) مع إمكانية التصدير والاستيراد للنسخ الاحتياطية.';
 
-  if (rawUrl && !validUrl) {
+  if (firestoreConfigured && !online) {
+    statusCode = 'offline';
+    badgeClass = 'badge-orange';
+    badgeText = 'أوفلاين (حفظ محلي)';
+    headline = '📴 Firestore مهيأ — لا يوجد اتصال بالإنترنت حالياً';
+    explanation =
+      'تم الحفظ تلقائياً في ذاكرة الجهاز المحلية (LocalStorage + IndexedDB)، وستتم مزامنة Firestore فور استقرار الإنترنت.';
+  } else if (firestoreConfigured && fsStatus?.signedIn) {
+    statusCode = 'connected';
+    badgeClass = 'badge-green';
+    badgeText = 'Firestore متصل ومصادق ✓';
+    headline = `✅ Firestore متصل ومفعل تلقائياً (${fsStatus.projectId || 'Firebase'})`;
+    const identityLabel = fsStatus.email || (fsStatus.isAnonymous ? 'اتصال تلقائي (مجهول)' : 'Firebase');
+    explanation = `تمت المصادقة (${identityLabel}) ومزامنة مجموعة الحالات (cases) والفروع مع التخزين المحلي المزدوج.`;
+  } else if (firestoreConfigured) {
+    statusCode = fsStatus?.serverReachable ? 'firestore_auth_pending' : 'firestore_ready';
+    badgeClass = 'badge-blue';
+    badgeText = fsStatus?.serverReachable ? 'Firestore متصل تلقائياً' : 'Firestore مهيأ تلقائياً';
+    headline = fsStatus?.serverReachable
+      ? '🟢 خادم Firestore متصل تلقائياً وجاهز'
+      : '🟡 مشروع Firestore مهيأ تلقائياً';
+    explanation =
+      fsStatus?.lastErrorAr ||
+      'مشروع Firebase Firestore (kadroon-behira) مربوط تلقائياً عبر firebase.js لمجموعة cases مع دعم المصادقة التلقائية.';
+  } else if (rawUrl && !validUrl) {
     statusCode = 'invalid_url';
     badgeClass = 'badge-red';
     badgeText = 'رابط غير صالح';
@@ -330,20 +624,24 @@ export function inspectFirebaseReadiness() {
     badgeText,
     headline,
     explanation,
-    configured,
-    enabled,
-    validUrl,
+    configured: Boolean(configured || firestoreConfigured),
+    firestoreConfigured,
+    firestoreSignedIn: Boolean(fsStatus?.signedIn),
+    firestoreEmail: fsStatus?.email || '',
+    firestoreReachable: Boolean(fsStatus?.serverReachable),
+    enabled: Boolean(enabled || firestoreConfigured),
+    validUrl: Boolean(validUrl || firestoreConfigured),
     sdkPresent,
     online,
     rawUrl,
     nodePath,
-    hasApiKey: Boolean(apiKey),
-    reachable: Boolean(probe.reachable),
-    checked: Boolean(probe.checked),
+    hasApiKey: Boolean(apiKey || firestoreConfigured),
+    reachable: Boolean(probe.reachable || fsStatus?.serverReachable),
+    checked: Boolean(probe.checked || fsStatus?.connectionChecked),
     checkedAt: probe.checkedAt || '',
     httpStatus: probe.httpStatus || null,
-    reason: probe.reason || '',
-    ready: Boolean(configured && enabled && (!probe.checked || probe.reachable)),
+    reason: probe.reason || fsStatus?.lastErrorAr || '',
+    ready: Boolean((configured && enabled && (!probe.checked || probe.reachable)) || firestoreConfigured),
   };
 }
 
@@ -369,6 +667,10 @@ export function notifySaved(itemLabel = 'البيانات', explicitLocation = n
   const lastSavedEl = document.getElementById('lastSaved');
   if (lastSavedEl) {
     lastSavedEl.textContent = `${timeStr} (${loc})`;
+  }
+  const statusSaveTime = document.getElementById('statusBarAutoSaveTime');
+  if (statusSaveTime) {
+    statusSaveTime.textContent = `✓ تم الحفظ تلقائياً - الساعة ${timeStr}`;
   }
   const bannerEl = document.getElementById('lastSaveStatusBanner');
   if (bannerEl) {
@@ -478,14 +780,182 @@ export function filterByBranchAccess(list, getBranch = (item) => item?.branch) {
   return (Array.isArray(list) ? list : []).filter((item) => normalizeBranchName(getBranch(item)) === restricted);
 }
 
+const modalStack = [];
+const nestedLayerActionsMap = new Map();
+
+function syncModalBodyScrollLockAndZIndex() {
+  if (typeof document === 'undefined') return;
+  const openSet = new Set();
+  for (let i = modalStack.length - 1; i >= 0; i--) {
+    const id = modalStack[i];
+    const el = document.getElementById(id);
+    if (!el || !el.classList.contains('open')) {
+      modalStack.splice(i, 1);
+    } else {
+      openSet.add(id);
+    }
+  }
+  document.querySelectorAll('.modal.open').forEach((el) => {
+    if (el.id && !openSet.has(el.id)) {
+      modalStack.push(el.id);
+      openSet.add(el.id);
+    }
+  });
+  modalStack.forEach((id, idx) => {
+    const el = document.getElementById(id);
+    if (el) el.style.zIndex = String(600 + idx * 10);
+  });
+  document.body.classList.toggle('modal-scroll-locked', modalStack.length > 0);
+}
+
 export function openModal(id) {
+  if (typeof document === 'undefined') return;
   const el = document.getElementById(id);
-  if (el) el.classList.add('open');
+  if (!el) return;
+  const prevIdx = modalStack.indexOf(id);
+  if (prevIdx >= 0) modalStack.splice(prevIdx, 1);
+  modalStack.push(id);
+  el.classList.add('open');
+  const bodyArea = el.querySelector('.modal-body-content');
+  if (bodyArea) bodyArea.scrollTop = 0;
+  syncModalBodyScrollLockAndZIndex();
 }
 
 export function closeModal(id) {
+  if (typeof document === 'undefined') return;
   const el = document.getElementById(id);
-  if (el) el.classList.remove('open');
+  if (el) {
+    el.classList.remove('open');
+    if (el.dataset?.dynamicNested === 'true') {
+      el.remove();
+    }
+  }
+  const idx = modalStack.indexOf(id);
+  if (idx >= 0) modalStack.splice(idx, 1);
+  nestedLayerActionsMap.delete(id);
+  syncModalBodyScrollLockAndZIndex();
+}
+
+export function closeTopMostModal() {
+  syncModalBodyScrollLockAndZIndex();
+  if (!modalStack.length) return false;
+  const topId = modalStack[modalStack.length - 1];
+  closeModal(topId);
+  return true;
+}
+
+export function switchFullscreenModalTab(btn, tabKey) {
+  const stack = btn?.closest('.fs-modal-tabs-stack, .case-preview-stack');
+  if (!stack) return;
+  stack.setAttribute('data-active-pv-tab', tabKey);
+  stack.querySelectorAll('.pv-tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-pv-tab') === tabKey);
+  });
+  stack.querySelectorAll('.pv-tab-panel').forEach((p) => {
+    p.style.display = p.getAttribute('data-pv-panel') === tabKey ? 'block' : 'none';
+  });
+}
+
+export function openNestedFullscreenModal({
+  id = '',
+  title = '📁 تفاصيل إضافية',
+  html = '',
+  printHtml = '',
+  showWa = false,
+  waPhone = '',
+  waText = '',
+  callPhone = '',
+  onEdit = null,
+  onSave = null,
+  editLabel = '✏️ تعديل',
+  saveLabel = '💾 حفظ',
+} = {}) {
+  if (typeof document === 'undefined') return '';
+  const root = document.getElementById('nestedModalStackRoot') || document.body;
+  const layerId = id || `nestedModal_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  const existing = document.getElementById(layerId);
+  if (existing) existing.remove();
+
+  const resolvedPrintHtml =
+    printHtml || `<h2 style="text-align:center">${esc(title)}</h2><hr>${html}<hr><small>${esc(COPYRIGHT_TEXT)}</small>`;
+  nestedLayerActionsMap.set(layerId, {
+    onEdit: typeof onEdit === 'function' ? onEdit : null,
+    onSave: typeof onSave === 'function' ? onSave : null,
+    callPhone: String(callPhone || '').trim(),
+    waPhone: String(waPhone || '').trim(),
+    waText: String(waText || ''),
+    printHtml: resolvedPrintHtml,
+  });
+
+  const layerEl = document.createElement('div');
+  layerEl.className = 'modal modal-nested';
+  layerEl.id = layerId;
+  layerEl.dataset.dynamicNested = 'true';
+  layerEl.setAttribute('role', 'dialog');
+  layerEl.setAttribute('aria-modal', 'true');
+  layerEl.addEventListener('click', (e) => {
+    if (e.target === layerEl) closeModal(layerId);
+  });
+
+  layerEl.innerHTML = `
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-header-title-wrap">
+          <span class="modal-layer-badge">نافذة فرعية</span>
+          <h2>${esc(title)}</h2>
+        </div>
+        <div class="modal-header-actions">
+          ${typeof onEdit === 'function' ? `<button class="small teal" type="button" onclick="triggerNestedModalEdit('${esc(layerId)}')">${esc(editLabel)}</button>` : ''}
+          ${typeof onSave === 'function' ? `<button class="small green" type="button" onclick="triggerNestedModalSave('${esc(layerId)}')">${esc(saveLabel)}</button>` : ''}
+          <button class="small blue" type="button" onclick="printNestedModal('${esc(layerId)}')">🖨️ طباعة</button>
+          <button class="small red modal-close-hero-btn" type="button" onclick="closeModal('${esc(layerId)}')">✕ إغلاق / رجوع</button>
+        </div>
+      </div>
+      <div class="modal-body-content">${html}</div>
+      <div class="row-btns modal-footer-actions">
+        ${typeof onEdit === 'function' ? `<button class="small" type="button" onclick="triggerNestedModalEdit('${esc(layerId)}')">${esc(editLabel)}</button>` : ''}
+        ${callPhone ? `<button class="small teal" type="button" onclick="triggerNestedModalCall('${esc(layerId)}')">📞 اتصال</button>` : ''}
+        ${showWa && waPhone ? `<button class="small green" type="button" onclick="triggerNestedModalWa('${esc(layerId)}')">💬 واتساب</button>` : ''}
+        <button class="small blue" type="button" onclick="printNestedModal('${esc(layerId)}')">🖨️ طباعة</button>
+        <button class="small orange" type="button" onclick="copyNestedModal('${esc(layerId)}')">📋 نسخ</button>
+        <button class="small gray" type="button" onclick="closeModal('${esc(layerId)}')">← رجوع للنافذة السابقة</button>
+      </div>
+    </div>
+  `;
+
+  root.appendChild(layerEl);
+  openModal(layerId);
+  return layerId;
+}
+
+export function triggerNestedModalEdit(layerId) {
+  const act = nestedLayerActionsMap.get(layerId);
+  if (act?.onEdit) act.onEdit(layerId);
+}
+
+export function triggerNestedModalSave(layerId) {
+  const act = nestedLayerActionsMap.get(layerId);
+  if (act?.onSave) act.onSave(layerId);
+}
+
+export function triggerNestedModalCall(layerId) {
+  const act = nestedLayerActionsMap.get(layerId);
+  if (act?.callPhone) window.location.href = `tel:${act.callPhone}`;
+}
+
+export function triggerNestedModalWa(layerId) {
+  const act = nestedLayerActionsMap.get(layerId);
+  if (act?.waPhone) openDirectWhatsApp(act.waPhone, act.waText || '');
+}
+
+export function printNestedModal(layerId) {
+  const act = nestedLayerActionsMap.get(layerId);
+  if (act?.printHtml) printHtmlContent(act.printHtml);
+}
+
+export function copyNestedModal(layerId) {
+  const txt = document.querySelector(`#${layerId} .modal-body-content`)?.innerText || '';
+  if (txt) safeCopyText(txt, '✅ تم نسخ التفاصيل');
 }
 
 export function openDirectWhatsApp(phone, msg = '') {
@@ -506,6 +976,23 @@ export function openDirectWhatsApp(phone, msg = '') {
   document.body.removeChild(a);
 }
 
+/**
+ * @param {{
+ *   title?: string;
+ *   html?: string;
+ *   printHtml?: string;
+ *   showWa?: boolean;
+ *   waPhone?: string;
+ *   waText?: string;
+ *   callPhone?: string;
+ *   onEdit?: (() => any) | null;
+ *   onSave?: (() => any) | null;
+ *   editLabel?: string;
+ *   saveLabel?: string;
+ *   forceNested?: boolean;
+ *   keepOpenOnEdit?: boolean;
+ * }} opts
+ */
 export function configureModalActions({
   title,
   html,
@@ -515,12 +1002,36 @@ export function configureModalActions({
   waText = '',
   callPhone = '',
   onEdit = null,
+  onSave = null,
+  editLabel = '✏️ تعديل مباشر',
+  saveLabel = '💾 حفظ',
+  forceNested = false,
+  keepOpenOnEdit = false,
 }) {
+  const modalCaseEl = typeof document !== 'undefined' ? document.getElementById('modalCase') : null;
+  if (forceNested || (modalCaseEl && modalCaseEl.classList.contains('open'))) {
+    return openNestedFullscreenModal({
+      title: title || '📁 التفاصيل الكاملة',
+      html: html || '',
+      printHtml,
+      showWa,
+      waPhone,
+      waText,
+      callPhone,
+      onEdit,
+      onSave,
+      editLabel,
+      saveLabel,
+    });
+  }
+
   state.currentModalPrintHtml =
     printHtml ||
     `<h2 style="text-align:center">${esc(title || 'تفاصيل')}</h2><hr>${html}<hr><small>${esc(COPYRIGHT_TEXT)}</small>`;
   state.currentModalActions = {
     onEdit: typeof onEdit === 'function' ? onEdit : null,
+    onSave: typeof onSave === 'function' ? onSave : null,
+    keepOpenOnEdit: Boolean(keepOpenOnEdit),
     callPhone: String(callPhone || '').trim(),
     waPhone: String(waPhone || '').trim(),
     waText: String(waText || ''),
@@ -538,6 +1049,17 @@ export function configureModalActions({
   const editBtn = document.getElementById('modalEditBtn');
   if (editBtn) {
     editBtn.style.display = state.currentModalActions.onEdit ? '' : 'none';
+    editBtn.textContent = editLabel || '✏️ تعديل';
+  }
+  const headerEditBtn = document.getElementById('modalHeaderEditBtn');
+  if (headerEditBtn) {
+    headerEditBtn.style.display = state.currentModalActions.onEdit ? '' : 'none';
+    headerEditBtn.textContent = editLabel || '✏️ تعديل مباشر';
+  }
+  const headerSaveBtn = document.getElementById('modalHeaderSaveBtn');
+  if (headerSaveBtn) {
+    headerSaveBtn.style.display = state.currentModalActions.onSave ? '' : 'none';
+    headerSaveBtn.textContent = saveLabel || '💾 حفظ';
   }
   const callBtn = document.getElementById('modalCallBtn');
   if (callBtn) {
@@ -545,11 +1067,19 @@ export function configureModalActions({
   }
 
   openModal('modalCase');
+  return 'modalCase';
 }
 
 export function triggerModalEdit() {
   const fn = state.currentModalActions?.onEdit;
-  closeModal('modalCase');
+  if (!state.currentModalActions?.keepOpenOnEdit) {
+    closeModal('modalCase');
+  }
+  if (typeof fn === 'function') fn();
+}
+
+export function triggerModalSave() {
+  const fn = state.currentModalActions?.onSave;
   if (typeof fn === 'function') fn();
 }
 
@@ -578,57 +1108,68 @@ export function updateCloudUI(mode = null) {
   const dot = document.getElementById('cloudDot');
   const txt = document.getElementById('cloudStatusText');
   const pend = document.getElementById('pendingSyncCount');
-  if (!dot || !txt || !pend) return;
+  const stripDot = document.getElementById('statusBarSyncDot');
+  const stripTxt = document.getElementById('statusBarSyncText');
+
+  const syncVisual = (dotCls, statusText, pendText) => {
+    if (dot) dot.className = dotCls;
+    if (txt) txt.textContent = statusText;
+    if (pend && pendText !== undefined) pend.textContent = pendText;
+    if (stripDot) stripDot.className = dotCls;
+    if (stripTxt) stripTxt.textContent = statusText;
+  };
 
   if (state.quotaFallbackActive) {
-    pend.textContent = state.pendingSync > 0 ? `(${state.pendingSync} محلي)` : '(وضع محلي)';
-    dot.className = 'dot local';
-    txt.textContent = 'وضع محلي — الحد المجاني';
+    const pText = state.pendingSync > 0 ? `(${state.pendingSync} محلي)` : '(وضع محلي)';
+    syncVisual('dot local', 'وضع محلي — الحد المجاني', pText);
     return;
   }
 
-  pend.textContent = info.enabled && info.configured ? `(${state.pendingSync} معلق)` : '(حفظ محلي)';
+  const nextPendText = info.enabled && info.configured ? `(${state.pendingSync} معلق)` : '(حفظ محلي)';
 
   if (mode === 'syncing') {
     state.lastSyncState = 'syncing';
-    dot.className = 'dot syncing';
-    txt.textContent = 'جاري المزامنة...';
+    syncVisual('dot syncing', 'جاري المزامنة...', nextPendText);
     return;
   }
 
   if (mode === 'completed' || mode === 'synced') {
     state.lastSyncState = 'completed';
-    dot.className = 'dot online';
-    txt.textContent = 'مكتمل ✓';
+    syncVisual('dot online', 'متصل • البيانات متزامنة ✓', nextPendText);
     return;
   }
 
   if (!info.online) {
     state.lastSyncState = 'offline';
-    dot.className = 'dot offline';
-    txt.textContent = 'أوفلاين (حفظ محلي)';
+    syncVisual('dot offline', 'أوفلاين (حفظ محلي)', nextPendText);
+  } else if (info.firestoreConfigured) {
+    if (info.firestoreSignedIn) {
+      state.lastSyncState = 'completed';
+      syncVisual('dot online', 'Firestore متصل ومُزامن ✓', nextPendText);
+    } else if (info.checked && !info.reachable && !info.rawUrl) {
+      state.lastSyncState = 'local';
+      syncVisual('dot local', 'محلي + Firestore جاهز', nextPendText);
+    } else {
+      state.lastSyncState = 'online';
+      syncVisual('dot online', 'Firestore متصل تلقائياً ✓', nextPendText);
+    }
   } else if (info.enabled && info.configured) {
     if (info.checked && !info.reachable) {
       state.lastSyncState = 'offline';
-      dot.className = 'dot offline';
-      txt.textContent = 'أوفلاين — تعذر السحابة';
+      syncVisual('dot offline', 'أوفلاين — تعذر السحابة', nextPendText);
     } else if (state.pendingSync === 0 && (state.lastSyncAt || (info.checked && info.reachable))) {
       state.lastSyncState = 'completed';
-      dot.className = 'dot online';
-      txt.textContent = state.lastSyncAt ? 'مكتمل ✓' : 'متصل (Firebase)';
+      syncVisual('dot online', state.lastSyncAt ? 'متصل • البيانات متزامنة ✓' : 'متصل (Firebase)', nextPendText);
     } else if (info.checked && info.reachable) {
       state.lastSyncState = 'online';
-      dot.className = 'dot online';
-      txt.textContent = 'متصل (Firebase)';
+      syncVisual('dot online', 'متصل (Firebase)', nextPendText);
     } else {
       state.lastSyncState = 'online';
-      dot.className = 'dot online';
-      txt.textContent = 'متصل (محلي + سحابي)';
+      syncVisual('dot online', 'متصل (محلي + سحابي)', nextPendText);
     }
   } else {
     state.lastSyncState = 'local';
-    dot.className = 'dot local';
-    txt.textContent = 'محلي + IndexedDB';
+    syncVisual('dot local', 'محلي + IndexedDB ✓', nextPendText);
   }
 }
 
@@ -649,6 +1190,26 @@ export function syncCloudInputsToUI() {
 
 export function renderFirebaseStatusPanels() {
   const info = inspectFirebaseReadiness();
+  const fsStatus = typeof window !== 'undefined' ? window.__FIRESTORE_STATUS__ || null : null;
+  const fsAuthControls = fsStatus?.configured
+    ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-hairline);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div style="font-size:12px">
+          <b>🔥 Firestore (${esc(fsStatus.projectId || '')}):</b>
+          ${fsStatus.signedIn ? `✅ مسجل (${esc(fsStatus.email || (fsStatus.isAnonymous ? 'اتصال تلقائي' : 'Firebase'))})` : fsStatus.serverReachable ? '🟢 متصل تلقائياً (cases)' : '⚠️ وضع محلي تلقائي'}
+          ${fsStatus.lastSyncAt ? ` · آخر مزامنة: ${esc(fsStatus.lastSyncAt)}` : ''}
+        </div>
+        <div class="row-btns" style="margin:0">
+          ${
+            fsStatus.signedIn
+              ? `<button type="button" class="small green" onclick="syncFirestoreNow(true)">🔥 مزامنة Firestore الآن</button>
+                 <button type="button" class="small orange" onclick="pullFirestoreNow(true)">⬇️ سحب Firestore</button>
+                 <button type="button" class="small gray" onclick="signOutFirestoreUI()">🚪 خروج Google</button>`
+              : `<button type="button" class="small blue" onclick="signInFirestoreGoogleUI()">🔐 تسجيل الدخول بجوجل (Firestore)</button>`
+          }
+        </div>
+      </div>`
+    : '';
+
   const summaryHtml = `
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px">
       <strong>${esc(info.headline)}</strong>
@@ -656,12 +1217,13 @@ export function renderFirebaseStatusPanels() {
     </div>
     <div style="font-size:12.5px;line-height:1.65;margin-bottom:6px">${esc(info.explanation)}</div>
     <div style="font-size:12px;color:var(--muted)">
-      <b>حالة التهيئة:</b> ${info.configured ? '✅ رابط صحيح مضبوط' : '❌ غير مهيأ (لا توجد بيانات اتصال)'} |
+      <b>حالة التهيئة:</b> ${info.configured ? '✅ مهيأ ومتصل تلقائياً' : '❌ غير مهيأ'} |
       <b>التفعيل:</b> ${info.enabled ? 'مفعل' : 'معطل'} |
       <b>مفتاح API:</b> ${info.hasApiKey ? 'موجود' : 'غير مدخل'} |
-      <b>حزمة Firebase SDK:</b> ${info.sdkPresent ? 'محملة' : 'غير مثبتة (يعتمد على REST API عند الضبط)'}
+      <b>حزمة Firebase SDK:</b> ${info.sdkPresent ? '✅ محملة (Firestore + Auth)' : 'غير مثبتة'}
       ${info.checkedAt ? `<br><b>آخر فحص عملي:</b> ${esc(info.checkedAt)} — ${esc(info.reason || (info.reachable ? 'ناجح' : 'غير متصل'))}` : ''}
     </div>
+    ${fsAuthControls}
   `;
 
   ['firebaseReadinessPanel', 'cloudReadinessBox'].forEach((id) => {
@@ -674,8 +1236,8 @@ export function renderFirebaseStatusPanels() {
     devEl.innerHTML = `${summaryHtml}
       <div style="margin-top:6px;font-size:12px">
         <b>الإنترنت:</b> ${info.online ? '🟢 متصل' : '🔴 غير متصل'} |
-        <b>الرابط المسجل:</b> ${esc(info.rawUrl || 'غير مضبوط')} |
-        <b>المسار:</b> ${esc(info.nodePath || '—')} |
+        <b>معرف الجهاز الحالي:</b> <code dir="ltr">${esc(state.deviceId)}</code> |
+        <b>الرابط المسجل:</b> ${esc(info.rawUrl || 'Firestore SDK مفعّل')} |
         <b>العناصر المعلقة للمزامنة:</b> ${state.pendingSync}
       </div>`;
   }
@@ -823,6 +1385,11 @@ export function dedupByKey(list, getKey) {
   return out;
 }
 
+/**
+ * @param {boolean} [triggerSync]
+ * @param {string[] | null} [touchedCollections]
+ * @param {{ force?: boolean }} [options]
+ */
 export function saveAll(triggerSync = true, touchedCollections = null, options = {}) {
   const force = Boolean(options?.force);
   const autoSaveEl = typeof document !== 'undefined' ? document.getElementById('autoSaveCheck') : null;
@@ -854,6 +1421,8 @@ export function saveAll(triggerSync = true, touchedCollections = null, options =
     ['customBranches', 'casefile_custom_branches', state.customBranches],
     ['customSpecialties', 'casefile_custom_specialties', state.customSpecialties],
     ['workHoursConfig', 'casefile_work_hours', state.workHoursConfig],
+    ['editionConfig', 'casefile_edition_cfg', state.editionConfig],
+    ['branchAccounts', 'casefile_branch_accounts', state.branchAccounts],
     ['themeConfig', 'casefile_theme_cfg', state.themeConfig],
     ['appSettings', 'casefile_app_settings', state.appSettings],
     ['tombstones', 'casefile_tombstones', state.tombstones],
@@ -891,8 +1460,13 @@ export function saveAll(triggerSync = true, touchedCollections = null, options =
   }
 
   const lastSavedEl = typeof document !== 'undefined' ? document.getElementById('lastSaved') : null;
+  const savedTimeFormatted = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
   if (lastSavedEl) {
-    lastSavedEl.textContent = `${new Date().toLocaleTimeString('ar-EG')} — ${getSaveLocationText()}`;
+    lastSavedEl.textContent = `${savedTimeFormatted} — ${getSaveLocationText()}`;
+  }
+  const statusSaveTimeEl = typeof document !== 'undefined' ? document.getElementById('statusBarAutoSaveTime') : null;
+  if (statusSaveTimeEl) {
+    statusSaveTimeEl.textContent = `✓ تم الحفظ تلقائياً - الساعة ${savedTimeFormatted}`;
   }
 
   if (cloudEngineBridge?.renderSparkQuotaPanels) {
@@ -911,6 +1485,10 @@ export function saveAll(triggerSync = true, touchedCollections = null, options =
       });
     });
     updateCloudUI();
+
+    if (!isMergingRemoteCases && (changedNames.includes('cases') || (touchedSet?.has('cases') && force))) {
+      scheduleDirectCasesFirestoreSync(150);
+    }
 
     const info = inspectFirebaseReadiness();
     if (info.enabled && info.configured && navigator.onLine && !state.quotaFallbackActive) {
@@ -953,6 +1531,7 @@ export async function hydrateDualStorageBoot() {
       'exportHistory',
       'customBranches',
       'customSpecialties',
+      'branchAccounts',
     ];
 
     keysToHydrate.forEach((key) => {
@@ -1236,10 +1815,107 @@ export function clearAllData() {
   showToast('🗑️ تم مسح كل البيانات المحلية');
 }
 
+export async function signInFirestoreGoogleUI() {
+  if (!firestoreBridge?.signInFirestoreWithGoogle) {
+    showToast('⚠️ حزمة المصادقة قيد التهيئة');
+    return;
+  }
+  const res = await firestoreBridge.signInFirestoreWithGoogle();
+  if (res?.ok) {
+    showToast(`✅ تم تسجيل الدخول: ${res.user?.email || 'Google'}`);
+    await syncFirestoreNow(false);
+    renderFirebaseStatusPanels();
+    updateCloudUI();
+  } else {
+    showToast(`⚠️ ${res?.messageAr || 'تعذر تسجيل الدخول بجوجل'}`);
+  }
+}
+
+export async function signOutFirestoreUI() {
+  if (!firestoreBridge?.signOutFirestore) return;
+  await firestoreBridge.signOutFirestore();
+  renderFirebaseStatusPanels();
+  updateCloudUI();
+  showToast('🚪 تم تسجيل الخروج من حساب Google');
+}
+
+export async function syncFirestoreNow(showMsg = true) {
+  const casesRes = await syncCasesDirectToFirestore(state.cases, { forceAll: true });
+  const branchRes = firestoreBridge?.syncAllBranchesToFirestore
+    ? await firestoreBridge.syncAllBranchesToFirestore(state.branchAccounts, state.editionConfig?.holderName || 'أسامة الصماد')
+    : { ok: false };
+  let appOk = true;
+  if (firestoreBridge?.syncAppCollectionToFirestore) {
+    const colKeys = ['cases', 'staff', 'schedules', 'caseSchedules', 'events', 'directives', 'reportArchive', 'customBranches', 'generatedBuilds'];
+    for (const k of colKeys) {
+      const r = await firestoreBridge.syncAppCollectionToFirestore(k, state[k]);
+      if (!r?.ok && r?.reason !== 'payload_too_large') appOk = false;
+    }
+  }
+  renderFirebaseStatusPanels();
+  const anyOk = Boolean(casesRes?.ok || (branchRes?.ok && appOk));
+  if (showMsg) {
+    if (anyOk) {
+      notifySaved('مزامنة Firestore ومجموعة الحالات (cases)', 'Firestore + LocalStorage + IndexedDB');
+    } else if (branchRes?.reason === 'auth_required') {
+      showToast('🔐 فعّل المصادقة التلقائية (Anonymous / Email) أو سجل بجوجل لمزامنة Firestore — الحفظ المحلي يعمل بالكامل', 4200);
+    } else {
+      showToast('⚠️ تعذر إتمام المزامنة السحابية لـ Firestore — البيانات محفوظة محلياً', 4200);
+    }
+  }
+  return { ok: anyOk, casesOk: Boolean(casesRes?.ok), branchesOk: Boolean(branchRes?.ok) };
+}
+
+export async function pullFirestoreNow(showMsg = true) {
+  const casesPullRes = await loadCasesDirectFromFirestore({ merge: true });
+  const brRes = firestoreBridge?.loadBranchesFromFirestore
+    ? await firestoreBridge.loadBranchesFromFirestore()
+    : { ok: false };
+  let updated = Boolean(casesPullRes?.changed);
+  if (brRes?.ok && Array.isArray(brRes.branches)) {
+    if (mergeRemoteBranchAccounts(brRes.branches)) updated = true;
+  }
+  if (firestoreBridge?.loadAppCollectionsFromFirestore) {
+    const colRes = await firestoreBridge.loadAppCollectionsFromFirestore();
+    if (colRes?.ok && colRes.collections) {
+      const cols = colRes.collections;
+      ['staff', 'schedules', 'caseSchedules', 'events', 'directives', 'reportArchive', 'customBranches', 'generatedBuilds'].forEach((k) => {
+        if (Array.isArray(cols[k]?.data) && cols[k].data.length > 0 && (state[k]?.length === 0 || cols[k].revisionMs > 0)) {
+          if (state[k].length === 0) {
+            state[k] = cols[k].data;
+            updated = true;
+          }
+        }
+      });
+    }
+  }
+  if (updated) {
+    saveAll(false);
+    refreshAllViews();
+  }
+  renderFirebaseStatusPanels();
+  const anyOk = Boolean(casesPullRes?.ok || brRes?.ok);
+  if (showMsg) {
+    if (anyOk) showToast('⬇️ تم جلب وتحديث الحالات (cases) وبيانات النظام من Firestore');
+    else if (brRes?.reason === 'auth_required') showToast('🔐 فعّل المصادقة التلقائية أو سجل بجوجل لسحب البيانات من Firestore');
+    else showToast(`⚠️ ${casesPullRes?.error || brRes?.messageAr || 'تعذر السحب من Firestore'}`);
+  }
+  return anyOk;
+}
+
 export function registerStorageGlobals() {
   Object.assign(window, {
     openModal,
     closeModal,
+    closeTopMostModal,
+    openNestedFullscreenModal,
+    switchFullscreenModalTab,
+    triggerNestedModalEdit,
+    triggerNestedModalSave,
+    triggerNestedModalCall,
+    triggerNestedModalWa,
+    printNestedModal,
+    copyNestedModal,
     openCloudModal,
     saveCloudConfig,
     saveCloudConfigFromPanel,
@@ -1251,7 +1927,24 @@ export function registerStorageGlobals() {
     clearAllData,
     showToast,
     triggerModalEdit,
+    triggerModalSave,
     triggerModalCall,
     openDirectWhatsApp,
+    signInFirestoreGoogleUI,
+    signOutFirestoreUI,
+    syncFirestoreNow,
+    pullFirestoreNow,
+    syncCasesDirectToFirestore,
+    loadCasesDirectFromFirestore,
+    getBranchDisplayName,
+    firebaseAuthHelpers: {
+      ensureAutoAuth: () => firestoreBridge?.ensureAutoAuth?.(),
+      signInWithEmail: (email, pass) => firestoreBridge?.signInWithEmail?.(email, pass),
+      registerWithEmail: (email, pass) => firestoreBridge?.registerWithEmail?.(email, pass),
+      signInAnonymousSession: () => firestoreBridge?.signInAnonymousSession?.(),
+      loadCasesFromCloud: () => loadCasesDirectFromFirestore({ merge: true }),
+      syncCasesToCloud: (forceAll = true) => syncCasesDirectToFirestore(state.cases, { forceAll }),
+      verifyConnection: () => firestoreBridge?.verifyCloudCasesConnection?.(),
+    },
   });
 }

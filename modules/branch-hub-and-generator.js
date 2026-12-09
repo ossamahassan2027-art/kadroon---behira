@@ -3,15 +3,21 @@ import {
   COPYRIGHT_TEXT,
   DEFAULT_EDITION_CONFIG,
   DEFAULT_WORK_HOURS_ENTRY,
+  DEVELOPER_DISPLAY_NAME,
+  DEVELOPER_MASTER_PASSCODE,
   OFFICIAL_BRANCHES,
   ORG_TITLE,
   WORK_DAYS_LIST,
   createDefaultWorkHoursConfig,
+  generateStrongBranchPassword,
   getAllBranches,
+  getCurrentDeviceLabel,
   getEditableBranches,
+  getOrCreateDeviceId,
   getTodayISO,
   isOfficialBranch,
   normalizeBranchName,
+  sanitizeFirestoreDocId,
 } from '../config/branches-and-cloud.js';
 import { exportWorkbookXlsx, normalizeArabicComparable, safeCopyText, triggerSafeBlobDownload } from '../core/arabic-utils.js';
 import { renderErrorLogPanels, renderSparkQuotaPanels } from '../core/cloud-sync-engine.js';
@@ -29,20 +35,25 @@ import {
   dedupByKey,
   esc,
   filterByBranchAccess,
+  getBranchDisplayName,
   getEffectiveWorkHours,
   getRestrictedBranch,
   getSaveLocationText,
   inspectFirebaseReadiness,
+  isCurrentDeviceRevoked,
   notifyExported,
   notifySaved,
+  openModal,
   recordExportHistory,
   renderFirebaseStatusPanels,
   saveAll,
   showToast,
   state,
+  syncAllBranchesNow,
+  syncBranchRecordNow,
   syncNowCloud,
 } from '../core/state-and-storage.js';
-import { syncThemeControlsUI } from '../core/theme-engine.js';
+import { applyThemeConfig, syncThemeControlsUI } from '../core/theme-engine.js';
 import {
   dedupDatedSchedules,
   isValidActiveParentRule,
@@ -124,6 +135,113 @@ export function toggleDesktopSidebarCollapse(forceState = null) {
   } catch {}
 }
 
+export function toggleSidebarIconOnlyMode(forceVal = null) {
+  if (typeof document === 'undefined') return;
+  const shell = document.getElementById('appShell');
+  if (!shell) return;
+  const next =
+    typeof forceVal === 'boolean' ? forceVal : !shell.classList.contains('sidebar-icon-only');
+  shell.classList.toggle('sidebar-icon-only', next);
+  const btn = document.getElementById('sidebarIconOnlyBtn');
+  if (btn) btn.textContent = next ? '↔️ عرض كامل' : '🗗 أيقونة فقط';
+  try {
+    localStorage.setItem('kadroon_sidebar_icon_only', next ? '1' : '0');
+  } catch {}
+}
+
+const DEFAULT_OPEN_SIDEBAR_GROUPS = ['grp-home', 'grp-quick-add', 'grp-cases'];
+
+export function toggleSidebarGroup(groupId, forceOpen = null) {
+  if (typeof document === 'undefined') return;
+  const grp = document.querySelector(`.sidebar-acc-group[data-group-id="${groupId}"]`);
+  if (!grp) return;
+  const isCurrentlyCollapsed = grp.getAttribute('data-collapsed') === 'true';
+  const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : isCurrentlyCollapsed;
+  grp.setAttribute('data-collapsed', nextOpen ? 'false' : 'true');
+  const headBtn = grp.querySelector('.sidebar-acc-head');
+  if (headBtn) headBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+
+  try {
+    const map = {};
+    document.querySelectorAll('.sidebar-acc-group[data-group-id]').forEach((el) => {
+      const id = el.getAttribute('data-group-id');
+      if (id) map[id] = el.getAttribute('data-collapsed') !== 'true';
+    });
+    localStorage.setItem('kadroon_sidebar_groups_v1', JSON.stringify(map));
+  } catch {}
+}
+
+export function initSidebarAccordionState() {
+  if (typeof document === 'undefined') return;
+  let savedMap = null;
+  try {
+    const raw = localStorage.getItem('kadroon_sidebar_groups_v1');
+    if (raw) savedMap = JSON.parse(raw);
+  } catch {}
+  document.querySelectorAll('.sidebar-acc-group[data-group-id]').forEach((el) => {
+    const id = el.getAttribute('data-group-id') || '';
+    const shouldOpen =
+      savedMap && typeof savedMap[id] === 'boolean'
+        ? savedMap[id]
+        : DEFAULT_OPEN_SIDEBAR_GROUPS.includes(id);
+    el.setAttribute('data-collapsed', shouldOpen ? 'false' : 'true');
+    const headBtn = el.querySelector('.sidebar-acc-head');
+    if (headBtn) headBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+  });
+  try {
+    const iconOnly = localStorage.getItem('kadroon_sidebar_icon_only') === '1';
+    if (iconOnly) toggleSidebarIconOnlyMode(true);
+  } catch {}
+}
+
+export function syncFullscreenButtonsUI() {
+  if (typeof document === 'undefined') return;
+  const active = Boolean(document.fullscreenElement);
+  document.querySelectorAll('[data-fullscreen-btn]').forEach((btn) => {
+    btn.textContent = active ? '🗗 إنهاء ملء الشاشة (F11)' : '⛶ ملء الشاشة (F11)';
+  });
+}
+
+export async function toggleAppFullscreen() {
+  if (typeof document === 'undefined') return;
+  try {
+    if (!document.fullscreenElement) {
+      if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        showToast('💡 اضغط F11 من لوحة المفاتيح لتفعيل وضع ملء الشاشة');
+      }
+    } else if (document.exitFullscreen) {
+      await document.exitFullscreen();
+    }
+  } catch {
+    showToast('💡 يمكنك التبديل لوضع ملء الشاشة بالضغط على F11');
+  }
+  syncFullscreenButtonsUI();
+}
+
+export function cycleQuickFontSize() {
+  const sizes = ['14.5px', '16px', '17.5px', '19px'];
+  const labels = {
+    '14.5px': 'خط مضغوط',
+    '16px': 'خط قياسي',
+    '17.5px': 'خط كبير',
+    '19px': 'خط عريض',
+  };
+  const current = state.themeConfig?.fontSize || '16px';
+  const idx = sizes.indexOf(current);
+  const next = sizes[(idx + 1) % sizes.length];
+  applyThemeConfig({ fontSize: next });
+  try {
+    localStorage.setItem('casefile_theme_cfg', JSON.stringify(state.themeConfig));
+  } catch {}
+  saveAll(false, ['themeConfig']);
+  document.querySelectorAll('[data-quick-font-btn]').forEach((btn) => {
+    btn.textContent = `T ${labels[next] || 'حجم الخط'}`;
+  });
+  showToast(`🔠 تم ضبط حجم الخط إلى: ${labels[next] || next}`);
+}
+
 export function toggleBranchDrawer(open) {
   const dr = document.getElementById('branchDrawer');
   const bd = document.getElementById('drawerBackdrop');
@@ -147,10 +265,11 @@ export function renderSidebarBranches() {
   el.innerHTML = branchesToShow
     .map((b) => {
       const s = getBranchStats(b);
+      const disp = getBranchDisplayName(b);
       const activeCls = state.currentSelectedBranch === b ? 'active' : '';
       return `<div class="branch-item ${activeCls}" onclick="selectBranch('${esc(b)}')">
       <div>
-        <div>🏢 فرع ${esc(b)}</div>
+        <div>🏢 فرع ${esc(disp)}</div>
         <div class="branch-meta">حالات: ${s.total} | مواعيد: ${s.bSch.length} | موظفون: ${s.bStaff.length}</div>
       </div>
       <span class="nav-tag">فتح</span>
@@ -328,19 +447,78 @@ export function openBranchModal(branchName) {
   const s = getBranchStats(target);
   state.currentModalCase = null;
   const html = `
-    <b>إجمالي الحالات:</b> ${s.total} (نشطة: ${s.active} | انتظار: ${s.wait} | منقطع: ${s.cut} | أنهى: ${s.done})<br>
-    <b>إجمالي المواعيد:</b> ${s.bSch.length}<br>
-    <b>إجمالي الموظفين:</b> ${s.bStaff.length}<br>
-    <b>إجمالي المناسبات:</b> ${s.bEvents.length}<br>
-    <b>الهدايا والوجبات:</b> ${s.giftsCount} هدية / ${s.mealsCount} وجبة<hr>
-    <b>أسماء الحالات:</b><br>${s.bCases.length ? s.bCases.map((c) => `<button type="button" class="link-chip" onclick="viewCase('${esc(c.code)}')">${esc(c.code)} - ${esc(c.name)} (${esc(c.status)})</button>`).join(' ') : 'لا يوجد'}<br><br>
-    <b>موظفو الفرع:</b><br>${s.bStaff.length ? s.bStaff.map((st) => `<button type="button" class="link-chip" onclick="viewStaffModal('${esc(st.id)}')">${esc(st.name)} - ${esc(st.role)}</button>`).join(' ') : 'لا يوجد'}
+    <div class="fs-modal-tabs-stack" data-active-pv-tab="summary">
+      <div class="preview-section-card accent-teal" style="padding:10px 12px">
+        <div class="preview-section-head" style="border-bottom:0;margin-bottom:4px;padding-bottom:0">
+          <div>
+            <h4 style="margin-bottom:4px">🏢 فرع: ${esc(s.branch)}</h4>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+              <span class="badge badge-green">نشطة: ${s.active}</span>
+              <span class="badge badge-blue">إجمالي: ${s.total}</span>
+              <span class="badge badge-purple">الموظفون: ${s.bStaff.length}</span>
+            </div>
+          </div>
+          <button type="button" class="small teal" onclick="closeModal('modalCase');selectBranch('${esc(s.branch)}')">📂 فتح بيانات الفرع</button>
+        </div>
+        <div class="tabs-inner pv-tabs-bar" style="margin:10px 0 0">
+          <button type="button" class="pv-tab-btn active" data-pv-tab="summary" onclick="switchFullscreenModalTab(this,'summary')">📊 الإحصائيات والملخص</button>
+          <button type="button" class="pv-tab-btn" data-pv-tab="cases" onclick="switchFullscreenModalTab(this,'cases')">📁 الحالات (${s.bCases.length})</button>
+          <button type="button" class="pv-tab-btn" data-pv-tab="staff" onclick="switchFullscreenModalTab(this,'staff')">👥 الموظفون (${s.bStaff.length})</button>
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="summary" style="display:block">
+        <div class="preview-section-card accent-blue">
+          <div class="preview-section-head"><h4>📊 مؤشرات الأداء بالفرع</h4></div>
+          <div class="preview-kv-grid">
+            <div class="preview-kv-item"><b>إجمالي الحالات</b>${s.total} (نشطة: ${s.active} · انتظار: ${s.wait} · منقطع: ${s.cut} · أنهى: ${s.done})</div>
+            <div class="preview-kv-item"><b>إجمالي المواعيد</b>${s.bSch.length} موعد مسجل</div>
+            <div class="preview-kv-item"><b>إجمالي الموظفين</b>${s.bStaff.length} أخصائي وموظف</div>
+            <div class="preview-kv-item"><b>المناسبات</b>${s.bEvents.length} مناسبة</div>
+            <div class="preview-kv-item"><b>الهدايا والوجبات</b>${s.giftsCount} هدية / ${s.mealsCount} وجبة</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="cases" style="display:none">
+        <div class="preview-section-card accent-teal">
+          <div class="preview-section-head"><h4>📁 حالات فرع ${esc(s.branch)} (${s.bCases.length})</h4></div>
+          ${
+            s.bCases.length
+              ? s.bCases
+                  .map(
+                    (c) =>
+                      `<div class="case-card"><button type="button" class="link-name-btn" onclick="viewCase('${esc(c.code)}')">${esc(c.code)} — ${esc(c.name)}</button> <span class="badge badge-green">${esc(c.status)}</span><div class="meta">🩺 ${esc(c.diag || '—')} · 📞 ${esc(c.phone || '—')}</div></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا توجد حالات مسجلة بهذا الفرع</p>'
+          }
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="staff" style="display:none">
+        <div class="preview-section-card accent-purple">
+          <div class="preview-section-head"><h4>👥 موظفو فرع ${esc(s.branch)} (${s.bStaff.length})</h4></div>
+          ${
+            s.bStaff.length
+              ? s.bStaff
+                  .map(
+                    (st) =>
+                      `<div class="case-card"><button type="button" class="link-name-btn" onclick="viewStaffModal('${esc(st.id)}')">${esc(st.name)}</button> <span class="badge badge-blue">${esc(st.role)}</span><div class="meta">🕒 ${esc(st.shift || '—')} · 📞 ${esc(st.phone || '—')}</div></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا يوجد موظفون مسجلون بهذا الفرع</p>'
+          }
+        </div>
+      </div>
+    </div>
   `;
   configureModalActions({
     title: `🏢 تفاصيل فرع: ${s.branch}`,
     html,
     printHtml: `<h2 style="text-align:center">${esc(ORG_TITLE)}</h2><h3>🏢 فرع: ${esc(s.branch)}</h3><hr>${html}<hr><small>${esc(COPYRIGHT_TEXT)}</small>`,
     showWa: false,
+    editLabel: '📂 فتح الفرع',
     onEdit: () => selectBranch(s.branch),
   });
 }
@@ -426,7 +604,7 @@ export function renderCentralHub() {
     .map(
       (r) => `<div class="branch-hub-card">
       <div class="branch-hub-head">
-        <h3><button type="button" class="link-name-btn" onclick="openBranchModal('${esc(r.branch)}')">🏢 فرع ${esc(r.branch)}</button></h3>
+        <h3><button type="button" class="link-name-btn" onclick="openBranchModal('${esc(r.branch)}')">🏢 فرع ${esc(getBranchDisplayName(r.branch))}</button></h3>
         <span class="badge badge-green">${r.active} نشطة</span>
       </div>
       <div class="branch-kpi-row tabular-nums">
@@ -434,7 +612,7 @@ export function renderCentralHub() {
         <button type="button" class="branch-kpi-cell" onclick="openBranchMetricModal('${esc(r.branch)}','schedules')"><b>${r.bSch.length}</b>المواعيد</button>
         <button type="button" class="branch-kpi-cell" onclick="openBranchMetricModal('${esc(r.branch)}','staff')"><b>${r.bStaff.length}</b>الموظفون</button>
       </div>
-      <div class="meta" style="font-size:12px;color:#475569;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px">
+      <div class="meta" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px">
         <button type="button" class="link-chip" onclick="openBranchMetricModal('${esc(r.branch)}','wait')">انتظار: ${r.wait}</button>
         <button type="button" class="link-chip" onclick="openBranchMetricModal('${esc(r.branch)}','cut')">منقطع: ${r.cut}</button>
         <button type="button" class="link-chip" onclick="openBranchMetricModal('${esc(r.branch)}','done')">أنهى: ${r.done}</button>
@@ -576,10 +754,23 @@ export function viewDirectiveModal(id) {
   state.currentModalCase = null;
   const ackHtml = (d.acks || []).map((a) => `${esc(a.branch)} (${esc(a.at)})`).join(' | ') || 'لم يتم التأكيد بعد';
   const html = `
-    <b>الأولوية:</b> ${esc(d.priority)} | <b>الموجه إلى:</b> ${esc(d.targetBranch)}<br>
-    <b>التاريخ:</b> ${esc(d.createdAt)}<hr>
-    <p style="white-space:pre-wrap">${esc(d.message)}</p><hr>
-    <b>تم الاطلاع من:</b> ${ackHtml}
+    <div class="fs-modal-tabs-stack">
+      <div class="preview-section-card accent-teal">
+        <div class="preview-section-head">
+          <h4>📢 ${esc(d.title)}</h4>
+          <span class="badge ${d.priority === 'عاجل 🔴' ? 'badge-red' : d.priority === 'هام' ? 'badge-yellow' : 'badge-blue'}">${esc(d.priority)}</span>
+        </div>
+        <div class="preview-kv-grid">
+          <div class="preview-kv-item"><b>الموجه إلى</b>${esc(d.targetBranch)}</div>
+          <div class="preview-kv-item"><b>تاريخ الإصدار</b>${esc(d.createdAt)}</div>
+          <div class="preview-kv-item"><b>تم الاطلاع من</b>${ackHtml}</div>
+        </div>
+      </div>
+      <div class="preview-section-card accent-blue">
+        <div class="preview-section-head"><h4>📝 نص التوجيه</h4></div>
+        <p style="white-space:pre-wrap;line-height:1.8;margin:0">${esc(d.message)}</p>
+      </div>
+    </div>
   `;
   configureModalActions({
     title: `📢 توجيه مركزي: ${d.title}`,
@@ -677,8 +868,10 @@ export function jumpToFixStaff(id) {
 export function renderIncompleteAlerts() {
   const container = document.getElementById('incompleteAlertsList');
   const countBadge = document.getElementById('incompleteAlertsCount');
+  const tabCountBadge = document.getElementById('incompleteAlertsTabCount');
   const alerts = getIncompleteAlerts();
   if (countBadge) countBadge.textContent = String(alerts.length);
+  if (tabCountBadge) tabCountBadge.textContent = String(alerts.length);
   if (!container) return;
 
   container.innerHTML =
@@ -705,7 +898,7 @@ export function renderIncompleteAlerts() {
 
 export function renderAlertsBadge() {
   const badge = document.getElementById('navTodayAlertBadge');
-  if (!badge) return;
+  const topbarBadge = document.getElementById('topbarAlertBadgeCount');
   const today = getTodayISO();
   const schCount = filterByBranchAccess(state.schedules).filter((s) => s.date === today).length;
   const incompleteCount = getIncompleteAlerts().length;
@@ -717,8 +910,205 @@ export function renderAlertsBadge() {
   }).length;
 
   const total = schCount + incompleteCount + dirCount;
-  badge.textContent = total > 0 ? String(total) : '';
-  badge.style.display = total > 0 ? 'inline-block' : 'none';
+  if (badge) {
+    badge.textContent = total > 0 ? String(total) : '';
+    badge.style.display = total > 0 ? 'inline-block' : 'none';
+  }
+  if (topbarBadge) {
+    topbarBadge.textContent = String(total);
+  }
+}
+
+const dashboardCardTabsState = {
+  cases: 'all',
+  schedules: 'today',
+  staff: 'all',
+  branches: 'branches',
+};
+
+export function setDashboardCardTab(cardKey, tabKey) {
+  dashboardCardTabsState[cardKey] = tabKey;
+  renderDashboardCompactOverview();
+}
+
+export function renderDashboardCompactOverview() {
+  const host = document.getElementById('dashboardCompactCardsGrid');
+  if (!host) return;
+
+  const today = getTodayISO();
+  const vCases = dedupByKey(filterByBranchAccess(state.cases), (c) => c.code);
+  const vSch = dedupDatedSchedules(
+    filterByBranchAccess((state.schedules || []).filter((s) => !s.ruleId || isValidActiveParentRule(s.ruleId, s.date || '')))
+  );
+  const vStaff = dedupByKey(filterByBranchAccess(state.staff), (s) => s.id);
+  const vEvents = dedupByKey(filterByBranchAccess(state.events), (e) => e.id);
+  const alerts = getIncompleteAlerts();
+
+  // 1. الحالات
+  const cTab = dashboardCardTabsState.cases || 'all';
+  const cFiltered =
+    cTab === 'active'
+      ? vCases.filter((c) => c.status === 'نشطة')
+      : cTab === 'wait'
+        ? vCases.filter((c) => c.status === 'انتظار')
+        : cTab === 'cut'
+          ? vCases.filter((c) => c.status === 'منقطع')
+          : vCases;
+
+  // 2. المواعيد
+  const sTab = dashboardCardTabsState.schedules || 'today';
+  const sFiltered =
+    sTab === 'today'
+      ? vSch.filter((s) => s.date === today)
+      : sTab === 'upcoming'
+        ? vSch.filter((s) => s.date && s.date > today && !(s.status || '').includes('ملغي'))
+        : vSch.filter((s) => (s.status || '').includes('مجدول'));
+
+  // 3. الأخصائيون
+  const stTab = dashboardCardTabsState.staff || 'all';
+  const stFiltered =
+    stTab === 'working'
+      ? vStaff.filter((s) => (s.status || '').includes('على رأس العمل'))
+      : stTab === 'specialists'
+        ? vStaff.filter((s) => Array.isArray(s.specialties) && s.specialties.length > 0)
+        : vStaff;
+
+  // 4. الفروع والمناسبات والتنبيهات
+  const bTab = dashboardCardTabsState.branches || 'branches';
+  const branchesList = getRestrictedBranch() ? [getRestrictedBranch()] : getEditableBranches();
+
+  const renderCaseRows = () =>
+    cFiltered.length
+      ? cFiltered
+          .slice(0, 3)
+          .map(
+            (c) => `<div class="dash-mini-row">
+              <button type="button" class="link-name-btn" onclick="viewCase('${esc(c.code)}')">${esc(c.name)}</button>
+              <span class="badge ${c.status === 'نشطة' ? 'badge-green' : c.status === 'منقطع' ? 'badge-red' : 'badge-yellow'}">${esc(c.status)}</span>
+            </div>`
+          )
+          .join('')
+      : '<div class="dash-mini-empty">لا توجد حالات مطابقة</div>';
+
+  const renderScheduleRows = () =>
+    sFiltered.length
+      ? sFiltered
+          .slice(0, 3)
+          .map(
+            (s) => `<div class="dash-mini-row">
+              <button type="button" class="link-name-btn" onclick="viewScheduleModal('${esc(s.id)}')">${esc(s.time || s.date)} — ${esc(s.caseName || s.title || s.type)}</button>
+              <span class="badge badge-blue">${esc(s.date)}</span>
+            </div>`
+          )
+          .join('')
+      : '<div class="dash-mini-empty">لا توجد مواعيد في هذا النطاق</div>';
+
+  const renderStaffRows = () =>
+    stFiltered.length
+      ? stFiltered
+          .slice(0, 3)
+          .map(
+            (st) => `<div class="dash-mini-row">
+              <button type="button" class="link-name-btn" onclick="viewStaffModal('${esc(st.id)}')">${esc(st.name)}</button>
+              <span class="badge badge-purple">${esc(normalizeBranchName(st.branch))}</span>
+            </div>`
+          )
+          .join('')
+      : '<div class="dash-mini-empty">لا يوجد أخصائيون مطابقون</div>';
+
+  const renderBranchOrEventRows = () => {
+    if (bTab === 'events') {
+      return vEvents.length
+        ? vEvents
+            .slice(0, 3)
+            .map(
+              (ev) => `<div class="dash-mini-row">
+                <button type="button" class="link-name-btn" onclick="viewEventModal('${esc(ev.id)}')">${esc(ev.name)}</button>
+                <span class="badge badge-blue">${esc(ev.date || '—')}</span>
+              </div>`
+            )
+            .join('')
+        : '<div class="dash-mini-empty">لا توجد مناسبات مسجلة</div>';
+    }
+    if (bTab === 'alerts') {
+      return alerts.length
+        ? alerts
+            .slice(0, 3)
+            .map(
+              (al) => `<div class="dash-mini-row">
+                <button type="button" class="link-name-btn" onclick="${al.kind === 'case' ? `jumpToFixCase('${esc(al.id)}')` : `jumpToFixStaff('${esc(al.id)}')`}">${esc(al.title)}</button>
+                <span class="badge badge-yellow">${al.missing.length} ناقص</span>
+              </div>`
+            )
+            .join('')
+        : '<div class="dash-mini-empty">✅ جميع البيانات مكتملة</div>';
+    }
+    return branchesList
+      .slice(0, 4)
+      .map((b) => {
+        const st = getBranchStats(b);
+        return `<div class="dash-mini-row">
+          <button type="button" class="link-name-btn" onclick="openBranchModal('${esc(b)}')">🏢 ${esc(getBranchDisplayName(b))}</button>
+          <span class="badge badge-green">${st.total} حالة · ${st.bSch.length} موعد</span>
+        </div>`;
+      })
+      .join('');
+  };
+
+  host.innerHTML = `
+    <div class="dash-compact-card accent-card-purple">
+      <div class="dash-compact-head">
+        <h4>📁 الحالات (${vCases.length})</h4>
+        <button type="button" class="link-chip" onclick="showMainTab('sec-case');showSectionSubTab('sec-case','sc-list')">الكل ↗</button>
+      </div>
+      <div class="dash-mini-tabs">
+        <button type="button" class="dash-mini-tab ${cTab === 'all' ? 'active' : ''}" onclick="setDashboardCardTab('cases','all')">الكل (${vCases.length})</button>
+        <button type="button" class="dash-mini-tab ${cTab === 'active' ? 'active' : ''}" onclick="setDashboardCardTab('cases','active')">نشطة (${vCases.filter((c) => c.status === 'نشطة').length})</button>
+        <button type="button" class="dash-mini-tab ${cTab === 'wait' ? 'active' : ''}" onclick="setDashboardCardTab('cases','wait')">انتظار (${vCases.filter((c) => c.status === 'انتظار').length})</button>
+        <button type="button" class="dash-mini-tab ${cTab === 'cut' ? 'active' : ''}" onclick="setDashboardCardTab('cases','cut')">منقطع (${vCases.filter((c) => c.status === 'منقطع').length})</button>
+      </div>
+      <div class="dash-mini-list">${renderCaseRows()}</div>
+    </div>
+
+    <div class="dash-compact-card accent-card-blue">
+      <div class="dash-compact-head">
+        <h4>🗓️ المواعيد (${vSch.length})</h4>
+        <button type="button" class="link-chip" onclick="showMainTab('sec-schedules');showSectionSubTab('sec-schedules','ssch-list')">الجدول ↗</button>
+      </div>
+      <div class="dash-mini-tabs">
+        <button type="button" class="dash-mini-tab ${sTab === 'today' ? 'active' : ''}" onclick="setDashboardCardTab('schedules','today')">اليوم (${vSch.filter((s) => s.date === today).length})</button>
+        <button type="button" class="dash-mini-tab ${sTab === 'upcoming' ? 'active' : ''}" onclick="setDashboardCardTab('schedules','upcoming')">القادمة (${vSch.filter((s) => s.date && s.date > today).length})</button>
+        <button type="button" class="dash-mini-tab ${sTab === 'scheduled' ? 'active' : ''}" onclick="setDashboardCardTab('schedules','scheduled')">مجدولة</button>
+      </div>
+      <div class="dash-mini-list">${renderScheduleRows()}</div>
+    </div>
+
+    <div class="dash-compact-card accent-card-green">
+      <div class="dash-compact-head">
+        <h4>👥 الأخصائيون (${vStaff.length})</h4>
+        <button type="button" class="link-chip" onclick="showMainTab('sec-staff');showSectionSubTab('sec-staff','sstf-list')">السجل ↗</button>
+      </div>
+      <div class="dash-mini-tabs">
+        <button type="button" class="dash-mini-tab ${stTab === 'all' ? 'active' : ''}" onclick="setDashboardCardTab('staff','all')">الكل (${vStaff.length})</button>
+        <button type="button" class="dash-mini-tab ${stTab === 'working' ? 'active' : ''}" onclick="setDashboardCardTab('staff','working')">على رأس العمل</button>
+        <button type="button" class="dash-mini-tab ${stTab === 'specialists' ? 'active' : ''}" onclick="setDashboardCardTab('staff','specialists')">متخصصون</button>
+      </div>
+      <div class="dash-mini-list">${renderStaffRows()}</div>
+    </div>
+
+    <div class="dash-compact-card accent-card-orange">
+      <div class="dash-compact-head">
+        <h4>🏢 الفروع والتنبيهات</h4>
+        <button type="button" class="link-chip" onclick="showMainTab('sec-central')">المركز ↗</button>
+      </div>
+      <div class="dash-mini-tabs">
+        <button type="button" class="dash-mini-tab ${bTab === 'branches' ? 'active' : ''}" onclick="setDashboardCardTab('branches','branches')">الفروع (${branchesList.length})</button>
+        <button type="button" class="dash-mini-tab ${bTab === 'events' ? 'active' : ''}" onclick="setDashboardCardTab('branches','events')">مناسبات (${vEvents.length})</button>
+        <button type="button" class="dash-mini-tab ${bTab === 'alerts' ? 'active' : ''}" onclick="setDashboardCardTab('branches','alerts')">تنبيهات (${alerts.length})</button>
+      </div>
+      <div class="dash-mini-list">${renderBranchOrEventRows()}</div>
+    </div>
+  `;
 }
 
 // ===== البحث السريع الشامل والوصول المباشر في أي مكان =====
@@ -874,12 +1264,15 @@ export function addCustomBranch() {
     return;
   }
   state.customBranches.push(norm);
+  ensureBranchAccountEntry(norm, raw);
   if (input) input.value = '';
   saveAll();
+  syncBranchRecordNow(findBranchAccount(norm), state.editionConfig?.holderName || DEVELOPER_DISPLAY_NAME);
   refreshBranchDropdowns();
   renderSettingsBranchList();
   renderSidebarBranches();
   renderCentralHub();
+  renderGeneratorBranchesTable();
   notifySaved(`إضافة فرع جديد (${norm})`);
 }
 
@@ -1071,32 +1464,58 @@ async function computeSaltedDevHash(passcode) {
   return `fb-${h1.toString(16).padStart(8, '0')}-${h2.toString(16).padStart(8, '0')}`;
 }
 
+export function isCentralRestrictedEdition() {
+  const cfg = state.editionConfig || {};
+  if (cfg.editionType === 'central_mohamed_salah' || cfg.editionType === 'central_nesreen_riad') {
+    return true;
+  }
+  if (cfg.editionType === 'central' && (cfg.editionLocked === true || cfg.allowGenerator === false)) {
+    return true;
+  }
+  return false;
+}
+
 export function isGeneratorLockedEdition() {
   const cfg = state.editionConfig || {};
+  if (isCentralRestrictedEdition()) return true;
+  if (cfg.editionType === 'developer' && cfg.allowGenerator !== false) return false;
   return cfg.editionLocked === true || cfg.allowGenerator === false;
 }
 
 export function isAuthorizedDeveloperOwner() {
   if (isGeneratorLockedEdition()) return false;
-  let hasStoredHash = false;
+  const cfg = state.editionConfig || {};
+  // نسخة المطور المفعّلة تفتح تلقائياً للمطور أسامة الصماد
+  if (cfg.editionType === 'developer' && cfg.allowGenerator !== false) {
+    devOwnerSessionUnlocked = true;
+    return true;
+  }
   let hasSession = devOwnerSessionUnlocked;
   try {
-    hasStoredHash = Boolean(localStorage.getItem(DEV_OWNER_HASH_KEY));
     if (!hasSession && typeof sessionStorage !== 'undefined') {
       hasSession = sessionStorage.getItem(DEV_OWNER_SESSION_KEY) === '1';
       if (hasSession) devOwnerSessionUnlocked = true;
     }
   } catch {}
-  return Boolean(hasStoredHash && hasSession);
+  return Boolean(hasSession);
+}
+
+export function isDeveloperSettingsAllowed() {
+  if (isCentralRestrictedEdition() || isGeneratorLockedEdition()) return false;
+  return isAuthorizedDeveloperOwner();
 }
 
 function assertDeveloperGeneratorAccess() {
+  if (isCentralRestrictedEdition()) {
+    showToast('🔒 صلاحية الإدارة المركزية (محمد صلاح - نسرين رياض) للمتابعة والتقارير فقط — إعدادات المطور والرمز السري محمية لأسامة الصماد');
+    return false;
+  }
   if (isGeneratorLockedEdition()) {
     showToast('🔒 هذه النسخة مغلقة ضد التوليد أو الاستنساخ — الصلاحية حصرية للمطور أسامة الصماد في نسخة المطور فقط');
     return false;
   }
   if (!isAuthorizedDeveloperOwner()) {
-    showToast('🔐 مركز توليد النسخ محصور للمطور (أسامة الصماد) فقط — تحقق من الهوية والرمز السري أولاً');
+    showToast('🔐 مركز توليد النسخ محصور للمطور (أسامة الصماد) فقط — أدخل الاسم والرمز السري (Ossama1977) أولاً');
     return false;
   }
   return true;
@@ -1115,7 +1534,7 @@ export async function verifyDeveloperOwnerAccess() {
   }
 
   const nameInput = (document.getElementById('devOwnerNameInput')?.value || '').trim();
-  const passInput = document.getElementById('devOwnerPassInput')?.value || '';
+  const passInput = (document.getElementById('devOwnerPassInput')?.value || '').trim();
 
   if (!isDeveloperIdentityMatch(nameInput)) {
     if (errEl) {
@@ -1132,11 +1551,29 @@ export async function verifyDeveloperOwnerAccess() {
     return false;
   }
 
+  const isMasterMatch = passInput === DEVELOPER_MASTER_PASSCODE;
   const digest = await computeSaltedDevHash(passInput);
   let storedHash = '';
   try {
     storedHash = localStorage.getItem(DEV_OWNER_HASH_KEY) || '';
   } catch {}
+
+  if (isMasterMatch) {
+    try {
+      localStorage.setItem(DEV_OWNER_HASH_KEY, digest);
+    } catch {}
+    devOwnerSessionUnlocked = true;
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(DEV_OWNER_SESSION_KEY, '1');
+    } catch {}
+    const passEl = document.getElementById('devOwnerPassInput');
+    if (passEl) passEl.value = '';
+    renderGeneratorPermissionUI();
+    renderGeneratorBranchesTable();
+    refreshDeveloperPanel();
+    showToast('✅ تم التحقق من صلاحية المطور أسامة الصماد وفتح مركز توليد النسخ');
+    return true;
+  }
 
   if (!storedHash) {
     try {
@@ -1149,13 +1586,15 @@ export async function verifyDeveloperOwnerAccess() {
     const passEl = document.getElementById('devOwnerPassInput');
     if (passEl) passEl.value = '';
     renderGeneratorPermissionUI();
+    renderGeneratorBranchesTable();
+    refreshDeveloperPanel();
     showToast('✅ تم تفعيل قفل المطور الحصري لـ أسامة الصماد وفتح مركز توليد النسخ');
     return true;
   }
 
   if (digest !== storedHash) {
     if (errEl) {
-      errEl.textContent = '❌ الرمز السري غير صحيح — صلاحية توليد النسخ محصورة لـ أسامة الصماد فقط.';
+      errEl.textContent = '❌ الرمز السري غير صحيح — استخدم كلمة سر المطور المعتمدة لـ أسامة الصماد.';
     }
     showToast('❌ الرمز السري غير مطابق');
     return false;
@@ -1168,6 +1607,8 @@ export async function verifyDeveloperOwnerAccess() {
   const passEl = document.getElementById('devOwnerPassInput');
   if (passEl) passEl.value = '';
   renderGeneratorPermissionUI();
+  renderGeneratorBranchesTable();
+  refreshDeveloperPanel();
   showToast('✅ تم التحقق من صلاحية المطور أسامة الصماد بنجاح');
   return true;
 }
@@ -1182,18 +1623,32 @@ export function lockDeveloperOwnerSession() {
   if (nameEl) nameEl.value = '';
   if (passEl) passEl.value = '';
   renderGeneratorPermissionUI();
+  refreshDeveloperPanel();
   showToast('🔒 تم قفل مركز توليد النسخ');
 }
 
 export function renderGeneratorPermissionUI() {
   if (typeof document === 'undefined') return;
   const lockedEdition = isGeneratorLockedEdition();
+  const centralRestricted = isCentralRestrictedEdition();
+  const devRestricted = lockedEdition || centralRestricted;
   const navBtn = document.querySelector('.sidebar-nav-btn[data-sec="sec-generator"]');
-  if (navBtn) navBtn.style.display = lockedEdition ? 'none' : '';
+  if (navBtn) navBtn.style.display = devRestricted ? 'none' : '';
+
+  const devNavBtn = document.querySelector('.sidebar-nav-btn[data-sec="sec-developer"]');
+  if (devNavBtn) devNavBtn.style.display = devRestricted ? 'none' : '';
 
   document.querySelectorAll('button[onclick*="sec-generator"]').forEach((b) => {
-    b.style.display = lockedEdition ? 'none' : '';
+    b.style.display = devRestricted ? 'none' : '';
   });
+  document.querySelectorAll('button[onclick*="sec-developer"]').forEach((b) => {
+    b.style.display = devRestricted ? 'none' : '';
+  });
+
+  const adminGenGroup = document.querySelector('.sidebar-acc-group[data-group-id="grp-admin-gen"]');
+  if (adminGenGroup) {
+    adminGenGroup.style.display = devRestricted ? 'none' : '';
+  }
 
   const lockBanner = document.getElementById('generatorAccessLockNotice');
   const authPanel = document.getElementById('devOwnerAuthPanel');
@@ -1205,11 +1660,12 @@ export function renderGeneratorPermissionUI() {
   const lockBtn = document.getElementById('devOwnerLockBtn');
   const errEl = document.getElementById('devOwnerAuthError');
 
-  if (lockedEdition) {
+  if (devRestricted) {
     if (lockBanner) {
       lockBanner.style.display = 'block';
-      lockBanner.textContent =
-        '🔒 هذه النسخة مفعّلة مسبقاً ومحميّة ضد إعادة التوليد أو الاستنساخ — صلاحية توليد وإرسال النسخ متاحة حصرياً للمطور أسامة الصماد فقط من داخل نسخة المطور الأصلية.';
+      lockBanner.textContent = centralRestricted
+        ? '🏛️ حساب الإدارة المركزية (محمد صلاح - نسرين رياض) مخصص لمتابعة جميع الفروع والتقارير فقط، مع حجب إعدادات المطور وحماية كلمة سر المطور بالكامل.'
+        : '🔒 هذه النسخة مفعّلة مسبقاً ومحميّة ضد إعادة التوليد أو الاستنساخ — صلاحية توليد وإرسال النسخ متاحة حصرياً للمطور أسامة الصماد فقط من داخل نسخة المطور الأصلية.';
     }
     if (authPanel) authPanel.style.display = 'none';
     if (workspaceWrap) workspaceWrap.style.display = 'none';
@@ -1231,30 +1687,179 @@ export function renderGeneratorPermissionUI() {
   }
   if (hint) {
     hint.textContent = unlocked
-      ? 'تم التحقق من هوية المطور (أسامة الصماد) — يمكنك الآن توليد النسخ المفعّلة مسبقاً، تحميلها، أو إرسالها مباشرة، مع إغلاق كل نسخة غير مطورة ضد إعادة الاستنساخ.'
+      ? 'تم التحقق من هوية المطور (أسامة الصماد) — يمكنك الآن إدارة حسابات الفروع (Firestore: branches)، وتوليد النسخ المفعّلة مسبقاً.'
       : hasClaimed
-        ? 'أدخل اسم المطور (أسامة الصماد) والرمز السري المسجل لفتح مركز توليد وإرسال النسخ.'
-        : 'التفعيل الأولي الحصري: اكتب (أسامة الصماد) واختر رمزاً سرياً خاصاً بك (4 أحرف/أرقام فأكثر) لتأمين مركز توليد النسخ ومنع أي شخص آخر من استخدامه.';
+        ? 'أدخل اسم المطور (أسامة الصماد) وكلمة سر المطور (أو الرمز المسجل) لفتح مركز توليد وإرسال النسخ.'
+        : 'أدخل (أسامة الصماد) وكلمة سر المطور المعتمدة لفتح مركز توليد النسخ وإدارة الفروع.';
   }
   if (inputsWrap) inputsWrap.style.display = unlocked ? 'none' : 'grid';
   if (verifyBtn) verifyBtn.style.display = unlocked ? 'none' : 'inline-flex';
   if (lockBtn) lockBtn.style.display = unlocked ? 'inline-flex' : 'none';
   if (errEl && unlocked) errEl.textContent = '';
-  if (workspaceWrap) workspaceWrap.style.display = unlocked ? 'block' : 'none';
+  if (workspaceWrap) {
+    workspaceWrap.style.display = unlocked ? 'block' : 'none';
+    if (unlocked) {
+      renderGeneratorBranchesTable();
+    }
+  }
+}
+
+// ===== إدارة حسابات الفروع جدول مركز التوليد ومزامنتها الفورية مع Firestore (branches) =====
+export function findBranchAccount(branchKeyOrId) {
+  const accounts = Array.isArray(state.branchAccounts) ? state.branchAccounts : [];
+  const norm = normalizeBranchName(branchKeyOrId || '');
+  return (
+    accounts.find(
+      (b) => b.branchKey === norm || b.docId === branchKeyOrId || b.displayName === branchKeyOrId
+    ) || null
+  );
+}
+
+export function ensureBranchAccountEntry(branchKey, displayName = '') {
+  const norm = normalizeBranchName(branchKey || '');
+  if (!norm || norm === 'أخرى') return null;
+  let existing = findBranchAccount(norm);
+  if (existing) return existing;
+  const created = {
+    docId: sanitizeFirestoreDocId(norm),
+    branchKey: norm,
+    displayName: String(displayName || norm).trim() || norm,
+    editionType: norm === 'الإدارة المركزية' ? 'central' : 'branch',
+    holderName: norm === 'الإدارة المركزية' ? 'محمد صلاح - نسرين رياض' : `إدارة فرع ${norm}`,
+    username: `${sanitizeFirestoreDocId(norm)}_user`.slice(0, 32),
+    password: generateStrongBranchPassword('Kdr'),
+    activeDevices: [],
+    revokedDeviceIds: [],
+    lastBuildId: '',
+    lastLaunchUrl: '',
+    updatedBy: DEVELOPER_DISPLAY_NAME,
+    updatedAtMs: Date.now(),
+  };
+  state.branchAccounts = [...(state.branchAccounts || []), created];
+  return created;
+}
+
+export function renderGeneratorBranchesTable() {
+  const tbody = document.getElementById('generatorBranchesTableBody');
+  const statusEl = document.getElementById('generatorBranchesSyncHint');
+  if (!tbody) return;
+
+  const customList = Array.isArray(state.customBranches) ? state.customBranches : [];
+  customList.forEach((cb) => ensureBranchAccountEntry(cb, cb));
+
+  const accounts = Array.isArray(state.branchAccounts) ? state.branchAccounts : [];
+  const fsStatus = typeof window !== 'undefined' ? window.__FIRESTORE_STATUS__ || null : null;
+  if (statusEl) {
+    if (fsStatus?.signedIn) {
+      statusEl.innerHTML = `✅ مربوط فورياً مع مجموعة <code>branches</code> في Firestore (${esc(fsStatus.email || '')}) — أي تعديل أو توليد يُرفع فوراً.`;
+    } else if (fsStatus?.configured) {
+      statusEl.innerHTML = `🟡 مشروع Firestore مهيأ — يُحفظ التعديل محلياً فوراً، و<button type="button" class="link-chip" onclick="signInFirestoreGoogleUI()">سجّل دخول Google</button> لرفعه مباشرة لمجموعة <code>branches</code>.`;
+    } else {
+      statusEl.textContent = '💾 محفوظ محلياً في IndexedDB وLocalStorage.';
+    }
+  }
+
+  tbody.innerHTML = accounts
+    .map((b) => {
+      const activeCount = Array.isArray(b.activeDevices) ? b.activeDevices.length : 0;
+      const revokedCount = Array.isArray(b.revokedDeviceIds) ? b.revokedDeviceIds.length : 0;
+      const isCentral = b.branchKey === 'الإدارة المركزية';
+      return `<tr>
+        <td>
+          <strong>${esc(b.displayName || b.branchKey)}</strong>
+          <div class="muted-text" style="margin:2px 0 0;font-size:11.5px">${isCentral ? '🏛️ صلاحية متابعة وتقارير جميع الفروع' : `🏢 فرع: ${esc(b.branchKey)}`}</div>
+        </td>
+        <td><code dir="ltr" class="cred-code-pill">${esc(b.username)}</code></td>
+        <td><code dir="ltr" class="cred-code-pill">${esc(b.password)}</code></td>
+        <td>
+          <span class="badge badge-blue">📱 مفعلة: ${activeCount}</span>
+          ${revokedCount ? `<span class="badge badge-red">🚫 ملغاة: ${revokedCount}</span>` : ''}
+        </td>
+        <td>
+          <div class="row-btns" style="margin:0;flex-wrap:wrap">
+            <button type="button" class="small orange" onclick="regenerateBranchCredentials('${esc(b.branchKey)}')">🔄 توليد جديد</button>
+            <button type="button" class="small blue" onclick="copyBranchCredentials('${esc(b.branchKey)}')">📋 نسخ</button>
+            <button type="button" class="small green" onclick="prepareEditionForBranchRow('${esc(b.branchKey)}')">🚀 تجهيز نسخة</button>
+          </div>
+        </td>
+      </tr>`;
+    })
+    .join('');
+}
+
+export async function regenerateBranchCredentials(branchKey) {
+  if (!assertDeveloperGeneratorAccess()) return;
+  const acc = ensureBranchAccountEntry(branchKey);
+  if (!acc) return;
+  acc.password = generateStrongBranchPassword('Kdr');
+  acc.updatedBy = DEVELOPER_DISPLAY_NAME;
+  acc.updatedAtMs = Date.now();
+  saveAll(false, ['branchAccounts'], { force: true });
+  renderGeneratorBranchesTable();
+  refreshDeveloperBranchesAdminPanel();
+  const fsRes = await syncBranchRecordNow(acc, DEVELOPER_DISPLAY_NAME);
+  if (fsRes?.ok) {
+    showToast(`✅ تم توليد كلمة مرور جديدة لفرع (${acc.displayName}) ومزامنتها في Firestore`);
+  } else {
+    showToast(`✅ تم توليد كلمة مرور جديدة لفرع (${acc.displayName}) وحفظها محلياً (مجموعة branches)`);
+  }
+}
+
+export function copyBranchCredentials(branchKey) {
+  const acc = findBranchAccount(branchKey);
+  if (!acc) return;
+  const cfgPreview = {
+    editionType: acc.branchKey === 'الإدارة المركزية' ? 'central' : 'branch',
+    branch: acc.branchKey,
+    title: acc.displayName,
+    holderName: acc.holderName || acc.displayName,
+    startTab: acc.branchKey === 'الإدارة المركزية' ? 'sec-central' : 'sec-case',
+    lockBranch: acc.branchKey !== 'الإدارة المركزية',
+    editionLocked: true,
+    autoCloud: true,
+    cloudUrl: state.cloudConfig?.dbUrl || '',
+    cloudNode: state.cloudConfig?.nodePath || 'qaderoon_beheira_2026',
+  };
+  const launchUrl = acc.lastLaunchUrl || buildAutoLoginUrl(cfgPreview);
+  const text = [
+    `${APP_NAME} — بيانات دخول واستعادة الفرع`,
+    `الجهة / الفرع: ${acc.displayName}`,
+    `اسم المستخدم (Username): ${acc.username}`,
+    `كلمة المرور (Password): ${acc.password}`,
+    `رابط التشغيل المباشر: ${launchUrl}`,
+  ].join('\n');
+  safeCopyText(text, `📋 تم نسخ بيانات (${acc.displayName}) إلى الحافظة`);
+}
+
+export function prepareEditionForBranchRow(branchKey) {
+  if (!assertDeveloperGeneratorAccess()) return;
+  const acc = findBranchAccount(branchKey);
+  if (!acc) return;
+  if (acc.branchKey === 'الإدارة المركزية') {
+    selectGeneratorPreset('central');
+  } else {
+    selectGeneratorPreset('branch', acc.branchKey);
+  }
+  const titleEl = document.getElementById('genTitle');
+  if (titleEl && acc.displayName) {
+    titleEl.value = acc.branchKey === 'الإدارة المركزية' ? acc.displayName : `نسخة فرع ${acc.displayName}`;
+  }
+  showSectionSubTab('sec-generator', 'sgen-builder');
 }
 
 // ===== مركز توليد النسخ (دخول تلقائي بدون باسورد + ربط سحابي تلقائي + منع إعادة الاستنساخ) =====
 function getEditionMeta(editionType, branch = 'الابعاديه') {
   const normBranch = normalizeBranchName(branch || 'الابعاديه');
+  const branchDisp = getBranchDisplayName(normBranch);
   switch (editionType) {
     case 'branch':
       return {
         icon: '🏢',
-        typeLabel: `نسخة فرع ${normBranch}`,
-        shortLabel: `فرع ${normBranch}`,
-        defaultTitle: `نسخة فرع ${normBranch}`,
-        holderName: `إدارة فرع ${normBranch}`,
-        defaultStartTab: 'sec-today',
+        typeLabel: `نسخة فرع ${branchDisp}`,
+        shortLabel: `فرع ${branchDisp}`,
+        defaultTitle: `نسخة فرع ${branchDisp}`,
+        holderName: `إدارة فرع ${branchDisp}`,
+        defaultStartTab: 'sec-case',
       };
     case 'trial':
       return {
@@ -1545,6 +2150,33 @@ export function applyEditionConfig(cfg, openStartTab = false) {
   };
   localStorage.setItem('casefile_edition_cfg', JSON.stringify(state.editionConfig));
 
+  if (edType === 'developer' && state.editionConfig.allowGenerator !== false) {
+    devOwnerSessionUnlocked = true;
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(DEV_OWNER_SESSION_KEY, '1');
+    } catch {}
+  }
+
+  // تسجيل الجهاز الحالي في قائمة الأجهزة المفعّلة للفرع إن لم يكن ملغياً
+  if (edType === 'branch' || isCentralRestrictedEdition()) {
+    const devId = state.deviceId || getOrCreateDeviceId();
+    const targetKey = isCentralRestrictedEdition() ? 'الإدارة المركزية' : state.editionConfig.branch;
+    const acc = ensureBranchAccountEntry(targetKey);
+    if (acc && !(acc.revokedDeviceIds || []).includes(devId)) {
+      acc.activeDevices = Array.isArray(acc.activeDevices) ? acc.activeDevices : [];
+      if (!acc.activeDevices.some((d) => d.deviceId === devId)) {
+        acc.activeDevices.push({
+          deviceId: devId,
+          label: getCurrentDeviceLabel(),
+          activatedAt: new Date().toISOString(),
+        });
+        acc.updatedAtMs = Date.now();
+        saveAll(false, ['branchAccounts'], { force: true });
+        syncBranchRecordNow(acc, state.editionConfig.holderName || acc.holderName || 'تفعيل جهاز');
+      }
+    }
+  }
+
   if (state.editionConfig.autoCloud && state.editionConfig.cloudUrl) {
     state.cloudConfig.dbUrl = state.editionConfig.cloudUrl.replace(/\/+$/, '');
     state.cloudConfig.nodePath = state.editionConfig.cloudNode || 'qaderoon_beheira_2026';
@@ -1559,12 +2191,12 @@ export function applyEditionConfig(cfg, openStartTab = false) {
   const meta = getEditionMeta(state.editionConfig.editionType, state.editionConfig.branch);
   const labelEl = document.getElementById('activeEditionLabel');
   if (labelEl) {
-    const scopeShort = restricted ? `فرع ${restricted}` : meta.shortLabel;
+    const scopeShort = restricted ? `فرع ${getBranchDisplayName(restricted)}` : meta.shortLabel;
     labelEl.textContent = `${meta.icon} ${scopeShort}`;
   }
   const heroScopeEl = document.getElementById('heroBranchScopeBadge');
   if (heroScopeEl) {
-    heroScopeEl.textContent = restricted ? `🔒 فرع ${restricted}` : `${meta.icon} ${meta.shortLabel}`;
+    heroScopeEl.textContent = restricted ? `🔒 فرع ${getBranchDisplayName(restricted)}` : `${meta.icon} ${meta.shortLabel}`;
   }
 
   if (state.editionConfig.editionType === 'branch') {
@@ -1579,8 +2211,12 @@ export function applyEditionConfig(cfg, openStartTab = false) {
   }
 
   autoConnectCloudOnBoot();
-  if (openStartTab && state.editionConfig.startTab) {
-    showMainTab(state.editionConfig.startTab);
+  const effectiveStartTab =
+    state.editionConfig.startTab && state.editionConfig.startTab !== 'auto'
+      ? state.editionConfig.startTab
+      : meta.defaultStartTab;
+  if (openStartTab && effectiveStartTab) {
+    showMainTab(effectiveStartTab);
   }
 }
 
@@ -1641,8 +2277,33 @@ export function generateEditionBuild(action) {
 
     state.generatedBuilds.unshift(buildRecord);
     if (state.generatedBuilds.length > 25) state.generatedBuilds.length = 25;
+
+    // أي تعديل أو توليد في مركز التوليد يتحفظ فوراً في collection "branches" على Firestore
+    const targetBranchKey =
+      cfg.editionType === 'central' ||
+      cfg.editionType === 'central_mohamed_salah' ||
+      cfg.editionType === 'central_nesreen_riad'
+        ? 'الإدارة المركزية'
+        : cfg.editionType === 'branch'
+          ? cfg.branch
+          : '';
+    if (targetBranchKey) {
+      const bAcc = ensureBranchAccountEntry(targetBranchKey);
+      if (bAcc) {
+        bAcc.lastBuildId = buildRecord.id;
+        bAcc.lastLaunchUrl = launchUrl;
+        bAcc.updatedBy = DEVELOPER_DISPLAY_NAME;
+        bAcc.updatedAtMs = Date.now();
+        syncBranchRecordNow(bAcc, DEVELOPER_DISPLAY_NAME);
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.__syncGeneratedBuildToFirestore === 'function') {
+      window.__syncGeneratedBuildToFirestore(buildRecord);
+    }
+
     saveAll(false, null, { force: true });
     renderGeneratedBuilds();
+    renderGeneratorBranchesTable();
 
     let saveLoc = getSaveLocationText();
     if (action === 'downloadHtml' || action === 'downloadJson') {
@@ -1726,22 +2387,33 @@ export function viewGeneratedBuildModal(id) {
   const meta = getEditionMeta(b.editionType, b.branch);
   state.currentModalCase = null;
   const html = `
-    <b>اسم النسخة:</b> ${esc(b.title)}<br>
-    <b>النوع / النطاق:</b> ${esc(meta.typeLabel)}<br>
-    ${b.holderName ? `<b>المستلم / الجهة:</b> ${esc(b.holderName)}<br>` : ''}
-    <b>تاريخ الإنشاء:</b> ${esc(b.createdAt || '—')}<br>
-    <b>قفل منع الاستنساخ:</b> ${b.editionLocked !== false && b.editionType !== 'developer' ? '🔒 مغلقة ضد إعادة التوليد' : '🛠️ نسخة مطور'}<br>
-    <b>عزل بيانات الفرع:</b> ${b.lockBranch ? '🔒 مفعل (بيانات الفرع فقط)' : '🌐 مفتوح لكل الفروع'}<br>
-    <b>الربط السحابي:</b> ${b.autoCloud && b.cloudUrl ? `☁️ مفعل (${esc(b.cloudUrl)})` : '💾 حفظ محلي على الجهاز (LocalStorage)'}<br>
-    <b>شاشة البدء:</b> ${esc(b.startTab || 'تلقائي')}<br>
-    <b>رابط الدخول التلقائي:</b><br>
-    <div class="info-box" style="direction:ltr;text-align:left;font-size:12px">${esc(b.launchUrl || '')}</div>
+    <div class="fs-modal-tabs-stack">
+      <div class="preview-section-card accent-purple">
+        <div class="preview-section-head">
+          <h4>🏭 ${esc(b.title)}</h4>
+          <span class="badge badge-purple">${esc(meta.typeLabel)}</span>
+        </div>
+        <div class="preview-kv-grid">
+          ${b.holderName ? `<div class="preview-kv-item"><b>المستلم / الجهة</b>${esc(b.holderName)}</div>` : ''}
+          <div class="preview-kv-item"><b>تاريخ الإنشاء</b>${esc(b.createdAt || '—')}</div>
+          <div class="preview-kv-item"><b>قفل منع الاستنساخ</b>${b.editionLocked !== false && b.editionType !== 'developer' ? '🔒 مغلقة ضد إعادة التوليد' : '🛠️ نسخة مطور'}</div>
+          <div class="preview-kv-item"><b>عزل بيانات الفرع</b>${b.lockBranch ? '🔒 مفعل (بيانات الفرع فقط)' : '🌐 مفتوح لكل الفروع'}</div>
+          <div class="preview-kv-item"><b>الربط السحابي</b>${b.autoCloud && b.cloudUrl ? `☁️ مفعل (${esc(b.cloudUrl)})` : '💾 حفظ محلي على الجهاز (LocalStorage)'}</div>
+          <div class="preview-kv-item"><b>شاشة البدء</b>${esc(b.startTab || 'تلقائي')}</div>
+        </div>
+      </div>
+      <div class="preview-section-card accent-teal">
+        <div class="preview-section-head"><h4>🔗 رابط الدخول التلقائي</h4></div>
+        <div class="info-box" style="direction:ltr;text-align:left;font-size:12px;word-break:break-all">${esc(b.launchUrl || '')}</div>
+      </div>
+    </div>
   `;
   configureModalActions({
     title: `🏭 تفاصيل النسخة: ${b.title}`,
     html,
     printHtml: `<h2 style="text-align:center">${esc(ORG_TITLE)}</h2><h3>🏭 ${esc(b.title)}</h3><hr>${html}<hr><small>${esc(COPYRIGHT_TEXT)}</small>`,
     showWa: false,
+    editLabel: '🚀 تشغيل النسخة',
     onEdit: () => launchSavedBuild(b.id),
   });
 }
@@ -1852,7 +2524,6 @@ export function refreshDeveloperPanel() {
         editionConfig: state.editionConfig,
         appSettings: state.appSettings,
         firebaseReadiness: fbInfo,
-        cloudConfig: { ...state.cloudConfig, apiKey: state.cloudConfig.apiKey ? '***' : '' },
         counts: {
           cases: state.cases.length,
           events: state.events.length,
@@ -1866,6 +2537,7 @@ export function refreshDeveloperPanel() {
           caseArchive: state.caseArchive.length,
           staffArchive: state.staffArchive.length,
           generatedBuilds: state.generatedBuilds.length,
+          branchAccounts: (state.branchAccounts || []).length,
         },
         branches: getEditableBranches(),
       },
@@ -1873,6 +2545,372 @@ export function refreshDeveloperPanel() {
       2
     );
   }
+  refreshDeveloperBranchesAdminPanel();
+}
+
+export function refreshDeveloperBranchesAdminPanel() {
+  const container = document.getElementById('devBranchDeviceAdminPanel');
+  if (!container) return;
+
+  if (isCentralRestrictedEdition() || isGeneratorLockedEdition()) {
+    container.innerHTML =
+      '<div class="warning-box">🔒 إعدادات المطور وإدارة بيانات الفروع وإلغاء تفعيل الأجهزة متاحة حصرياً للمطور <b>أسامة الصماد</b> في نسخة المطور فقط — لا يمكن لحساب الإدارة المركزية أو أي فرع تعديل كلمة سر المطور أو هذه الإعدادات.</div>';
+    return;
+  }
+
+  if (!isAuthorizedDeveloperOwner()) {
+    container.innerHTML = `
+      <div class="info-box">
+        <b>🔐 تأكيد هوية المطور (أسامة الصماد) لفتح تعديل حسابات الفروع وإلغاء الأجهزة:</b>
+        <div class="grid" style="margin-top:8px">
+          <div>
+            <label for="devQuickUnlockPass">كلمة سر المطور (أسامة الصماد) *</label>
+            <input id="devQuickUnlockPass" type="password" placeholder="أدخل كلمة سر المطور..." autocomplete="current-password" />
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <button type="button" class="purple" onclick="quickUnlockDeveloperFromSettings()">🔓 فتح إعدادات المطور</button>
+          </div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const accounts = Array.isArray(state.branchAccounts) ? state.branchAccounts : [];
+  const currentDevId = state.deviceId || getOrCreateDeviceId();
+
+  container.innerHTML = `
+    <div class="info-box" style="margin-bottom:10px">
+      <b>🛠️ إعدادات المطور الحصرية (أسامة الصماد):</b>
+      معرف هذا الجهاز: <code dir="ltr">${esc(currentDevId)}</code> |
+      مجموع الفروع في Firestore (<code>branches</code>): <b>${accounts.length}</b> |
+      <button type="button" class="small green" style="margin-inline-start:8px" onclick="syncAllBranchesToFirestoreNow()">☁️ مزامنة جميع الفروع لـ Firestore</button>
+    </div>
+    <div class="cards-grid-compact">
+      ${accounts
+        .map((acc) => {
+          const safeId = esc(acc.docId || sanitizeFirestoreDocId(acc.branchKey));
+          const activeDevices = Array.isArray(acc.activeDevices) ? acc.activeDevices : [];
+          const revokedIds = Array.isArray(acc.revokedDeviceIds) ? acc.revokedDeviceIds : [];
+          return `<div class="case-card">
+            <div class="section-head-row" style="margin-bottom:6px">
+              <strong>🏢 ${esc(acc.displayName || acc.branchKey)}</strong>
+              <span class="badge badge-purple">${esc(acc.branchKey)}</span>
+            </div>
+            <div class="grid">
+              <div>
+                <label>اسم عرض الفرع</label>
+                <input id="devBrName_${safeId}" value="${esc(acc.displayName || acc.branchKey)}" />
+              </div>
+              <div>
+                <label>اسم المستخدم (Username)</label>
+                <input id="devBrUser_${safeId}" dir="ltr" value="${esc(acc.username)}" />
+              </div>
+              <div>
+                <label>كلمة المرور (Password)</label>
+                <input id="devBrPass_${safeId}" dir="ltr" value="${esc(acc.password)}" />
+              </div>
+            </div>
+            <div class="row-btns" style="margin-top:8px">
+              <button type="button" class="small green" onclick="saveDeveloperBranchChanges('${esc(acc.branchKey)}','${safeId}')">💾 حفظ وتحديث في Firestore</button>
+              <button type="button" class="small orange" onclick="regenerateBranchCredentials('${esc(acc.branchKey)}')">🔄 توليد باسورد جديد</button>
+              <button type="button" class="small blue" onclick="copyBranchCredentials('${esc(acc.branchKey)}')">📋 نسخ البيانات</button>
+            </div>
+            <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-hairline);font-size:12.5px">
+              <b>📱 الأجهزة المفعّلة (${activeDevices.length}):</b>
+              ${
+                activeDevices.length
+                  ? activeDevices
+                      .map(
+                        (d) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;flex-wrap:wrap">
+                          <span><code dir="ltr">${esc(d.deviceId)}</code> (${esc(d.label || 'جهاز')})${d.deviceId === currentDevId ? ' <b>[هذا الجهاز]</b>' : ''}</span>
+                          <button type="button" class="small red" onclick="revokeDeviceForBranch('${esc(acc.branchKey)}','${esc(d.deviceId)}')">🚫 إلغاء تفعيل الجهاز</button>
+                        </div>`
+                      )
+                      .join('')
+                  : '<div class="muted-text" style="margin:4px 0 0">لا توجد أجهزة مسجلة لهذا الفرع بعد.</div>'
+              }
+              ${
+                revokedIds.length
+                  ? `<div style="margin-top:6px"><b>🚫 الأجهزة الملغاة (${revokedIds.length}):</b>
+                      ${revokedIds
+                        .map(
+                          (rid) => `<span style="display:inline-flex;align-items:center;gap:4px;margin:2px"><code dir="ltr">${esc(rid)}</code> <button type="button" class="small gray" onclick="unrevokeDeviceForBranch('${esc(acc.branchKey)}','${esc(rid)}')">♻️ إعادة السماح</button></span>`
+                        )
+                        .join('')}
+                    </div>`
+                  : ''
+              }
+            </div>
+          </div>`;
+        })
+        .join('')}
+    </div>`;
+}
+
+export async function quickUnlockDeveloperFromSettings() {
+  if (isCentralRestrictedEdition() || isGeneratorLockedEdition()) {
+    showToast('🔒 غير متاح في النسخ المقيدة');
+    return false;
+  }
+  const pass = (document.getElementById('devQuickUnlockPass')?.value || '').trim();
+  if (!pass) {
+    showToast('⚠️ أدخل كلمة سر المطور أولاً');
+    return false;
+  }
+  const nameInput = document.getElementById('devOwnerNameInput');
+  const passInput = document.getElementById('devOwnerPassInput');
+  if (nameInput) nameInput.value = DEVELOPER_DISPLAY_NAME;
+  if (passInput) passInput.value = pass;
+  return verifyDeveloperOwnerAccess();
+}
+
+export async function saveDeveloperBranchChanges(branchKey, safeId) {
+  if (!assertDeveloperGeneratorAccess()) return false;
+  const acc = ensureBranchAccountEntry(branchKey);
+  if (!acc) return false;
+  const newDisp = (document.getElementById(`devBrName_${safeId}`)?.value || '').trim();
+  const newUser = (document.getElementById(`devBrUser_${safeId}`)?.value || '').trim();
+  const newPass = (document.getElementById(`devBrPass_${safeId}`)?.value || '').trim();
+
+  if (!newDisp || newUser.length < 2 || newPass.length < 3) {
+    showToast('⚠️ أدخل اسماً صالحاً للفرع مع Username (حرفين+) وPassword (3 أحرف+)');
+    return false;
+  }
+  acc.displayName = newDisp;
+  acc.username = newUser;
+  acc.password = newPass;
+  acc.updatedBy = DEVELOPER_DISPLAY_NAME;
+  acc.updatedAtMs = Date.now();
+  saveAll(false, ['branchAccounts'], { force: true });
+  const fsRes = await syncBranchRecordNow(acc, DEVELOPER_DISPLAY_NAME);
+  refreshAllModules();
+  refreshDeveloperBranchesAdminPanel();
+  showToast(
+    fsRes?.ok
+      ? `✅ تم حفظ تعديلات (${newDisp}) ومزامنتها فوراً في Firestore (branches)`
+      : `✅ تم حفظ تعديلات (${newDisp}) محلياً (branches)`
+  );
+  return true;
+}
+
+export async function revokeDeviceForBranch(branchKey, targetDeviceId) {
+  if (!assertDeveloperGeneratorAccess()) return false;
+  const acc = findBranchAccount(branchKey);
+  if (!acc || !targetDeviceId) return false;
+  acc.revokedDeviceIds = [...new Set([...(acc.revokedDeviceIds || []), targetDeviceId])];
+  acc.activeDevices = (acc.activeDevices || []).filter((d) => d.deviceId !== targetDeviceId);
+  acc.updatedBy = DEVELOPER_DISPLAY_NAME;
+  acc.updatedAtMs = Date.now();
+  saveAll(false, ['branchAccounts'], { force: true });
+  await syncBranchRecordNow(acc, DEVELOPER_DISPLAY_NAME);
+  renderGeneratorBranchesTable();
+  refreshDeveloperBranchesAdminPanel();
+  showToast(`🚫 تم إلغاء تفعيل الجهاز (${targetDeviceId}) للفرع (${acc.displayName})`);
+  return true;
+}
+
+export async function unrevokeDeviceForBranch(branchKey, targetDeviceId) {
+  if (!assertDeveloperGeneratorAccess()) return false;
+  const acc = findBranchAccount(branchKey);
+  if (!acc || !targetDeviceId) return false;
+  acc.revokedDeviceIds = (acc.revokedDeviceIds || []).filter((id) => id !== targetDeviceId);
+  acc.updatedBy = DEVELOPER_DISPLAY_NAME;
+  acc.updatedAtMs = Date.now();
+  saveAll(false, ['branchAccounts'], { force: true });
+  await syncBranchRecordNow(acc, DEVELOPER_DISPLAY_NAME);
+  renderGeneratorBranchesTable();
+  refreshDeveloperBranchesAdminPanel();
+  showToast(`♻️ تم إعادة السماح للجهاز (${targetDeviceId})`);
+  return true;
+}
+
+export async function syncAllBranchesToFirestoreNow() {
+  const res = await syncAllBranchesNow(DEVELOPER_DISPLAY_NAME);
+  if (res?.ok) {
+    showToast(`✅ تمت مزامنة ${res.synced} فروع مع Firestore (branches) بنجاح`);
+  } else if (res?.reason === 'auth_required') {
+    showToast('🔐 سجل الدخول بحساب Google أولاً لرفع جدول الفروع إلى Firestore');
+  } else {
+    showToast('⚠️ تعذر رفع جدول الفروع حالياً — تم الحفظ محلياً');
+  }
+  renderGeneratorBranchesTable();
+  return res;
+}
+
+export function openDeviceRecoveryModal(defaultTab = 'branch') {
+  const errEl = document.getElementById('deviceRecoveryError');
+  if (errEl) errEl.textContent = '';
+  const brBtn = document.getElementById('recTabBranchBtn');
+  const devBtn = document.getElementById('recTabDevBtn');
+  const brPane = document.getElementById('recPaneBranch');
+  const devPane = document.getElementById('recPaneDev');
+  const showDev = defaultTab === 'developer';
+  if (brBtn) brBtn.classList.toggle('active', !showDev);
+  if (devBtn) devBtn.classList.toggle('active', showDev);
+  if (brPane) brPane.style.display = showDev ? 'none' : 'block';
+  if (devPane) devPane.style.display = showDev ? 'block' : 'none';
+  openModal('modalDeviceRecovery');
+}
+
+export async function recoverBranchDeviceWithCredentials() {
+  const userIn = (document.getElementById('recBranchUsername')?.value || '').trim();
+  const passIn = (document.getElementById('recBranchPassword')?.value || '').trim();
+  const errEl = document.getElementById('deviceRecoveryError');
+  if (errEl) errEl.textContent = '';
+
+  if (!userIn || !passIn) {
+    if (errEl) errEl.textContent = '⚠️ أدخل اسم المستخدم (Username) وكلمة المرور (Password) للفرع.';
+    return false;
+  }
+
+  if (typeof window !== 'undefined' && typeof window.pullFirestoreNow === 'function') {
+    try {
+      await window.pullFirestoreNow(false);
+    } catch {}
+  }
+
+  const accounts = Array.isArray(state.branchAccounts) ? state.branchAccounts : [];
+  const matched = accounts.find(
+    (b) => b.username.toLowerCase() === userIn.toLowerCase() && b.password === passIn
+  );
+  if (!matched) {
+    if (errEl) errEl.textContent = '❌ بيانات الدخول غير صحيحة — راجع Username وPassword من مركز التوليد أو المطور.';
+    return false;
+  }
+
+  const devId = state.deviceId || getOrCreateDeviceId();
+  if (Array.isArray(matched.revokedDeviceIds) && matched.revokedDeviceIds.includes(devId)) {
+    if (errEl) {
+      errEl.textContent = '🚫 هذا الجهاز تم إلغاء تفعيله من إعدادات المطور ولا يمكن تفعيله إلا بعد إعادة السماح له.';
+    }
+    return false;
+  }
+
+  matched.activeDevices = Array.isArray(matched.activeDevices) ? matched.activeDevices : [];
+  if (!matched.activeDevices.some((d) => d.deviceId === devId)) {
+    matched.activeDevices.push({
+      deviceId: devId,
+      label: getCurrentDeviceLabel(),
+      activatedAt: new Date().toISOString(),
+    });
+    matched.updatedAtMs = Date.now();
+    saveAll(false, ['branchAccounts'], { force: true });
+    syncBranchRecordNow(matched, matched.holderName || matched.displayName);
+  }
+
+  const isCentral = matched.branchKey === 'الإدارة المركزية';
+  const cfg = {
+    ...DEFAULT_EDITION_CONFIG,
+    editionType: isCentral ? 'central' : 'branch',
+    branch: matched.branchKey,
+    title: isCentral ? matched.displayName : `نسخة فرع ${matched.displayName}`,
+    holderName: matched.holderName || matched.displayName,
+    autoLogin: true,
+    autoCloud: true,
+    lockBranch: !isCentral,
+    allowGenerator: false,
+    editionLocked: true,
+    startTab: isCentral ? 'sec-central' : 'sec-case',
+  };
+
+  state.deviceRevoked = false;
+  applyEditionConfig(cfg, true);
+  refreshAllModules();
+  renderSystemBannerStatus();
+  const modal = document.getElementById('modalDeviceRecovery');
+  if (modal) modal.classList.remove('open');
+  showToast(`✅ تم تفعيل (${matched.displayName}) على هذا الجهاز والدخول مباشرة!`);
+  return true;
+}
+
+export async function loginDeveloperFromModal() {
+  const nameIn = (document.getElementById('recDevNameInput')?.value || DEVELOPER_DISPLAY_NAME).trim();
+  const passIn = (document.getElementById('recDevPassInput')?.value || '').trim();
+  const errEl = document.getElementById('deviceRecoveryError');
+  if (errEl) errEl.textContent = '';
+
+  if (!isDeveloperIdentityMatch(nameIn)) {
+    if (errEl) errEl.textContent = '🚫 الحساب مخصص للمطور (أسامة الصماد) فقط.';
+    return false;
+  }
+
+  const digest = await computeSaltedDevHash(passIn);
+  let storedHash = '';
+  try {
+    storedHash = localStorage.getItem(DEV_OWNER_HASH_KEY) || '';
+  } catch {}
+
+  if (passIn !== DEVELOPER_MASTER_PASSCODE && (!storedHash || digest !== storedHash)) {
+    if (errEl) errEl.textContent = '❌ كلمة سر المطور غير صحيحة.';
+    return false;
+  }
+
+  devOwnerSessionUnlocked = true;
+  try {
+    localStorage.setItem(DEV_OWNER_HASH_KEY, digest);
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(DEV_OWNER_SESSION_KEY, '1');
+  } catch {}
+
+  const devCfg = {
+    ...DEFAULT_EDITION_CONFIG,
+    editionType: 'developer',
+    branch: 'الابعاديه',
+    title: 'نسخة المطور الشاملة - أسامة الصماد',
+    holderName: DEVELOPER_DISPLAY_NAME,
+    issuedBy: DEVELOPER_DISPLAY_NAME,
+    autoLogin: true,
+    autoCloud: true,
+    lockBranch: false,
+    allowGenerator: true,
+    editionLocked: false,
+    startTab: 'sec-developer',
+  };
+
+  state.deviceRevoked = false;
+  applyEditionConfig(devCfg, true);
+  refreshAllModules();
+  renderSystemBannerStatus();
+  const modal = document.getElementById('modalDeviceRecovery');
+  if (modal) modal.classList.remove('open');
+  showToast('🛠️ أهلاً بك يا أسامة الصماد — تم فتح نسخة المطور الكاملة بنجاح!');
+  return true;
+}
+
+export function renderSystemBannerStatus() {
+  const banner = document.getElementById('firestoreSystemBanner');
+  if (!banner) return;
+  const revoked = isCurrentDeviceRevoked();
+  const fsStatus = typeof window !== 'undefined' ? window.__FIRESTORE_STATUS__ || null : null;
+
+  if (revoked) {
+    banner.style.display = 'block';
+    banner.className = 'card warning-box';
+    banner.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div>
+          <b>🚫 تم إلغاء تفعيل هذا الجهاز من إعدادات المطور</b>
+          <div style="font-size:13px;margin-top:2px">تواصل مع المطور (أسامة الصماد) أو أعد التفعيل ببيانات فرعك أو ادخل كنسخة مطور.</div>
+        </div>
+        <div class="row-btns" style="margin:0">
+          <button type="button" class="small blue" onclick="openDeviceRecoveryModal('branch')">🔐 إعادة تفعيل فرع</button>
+          <button type="button" class="small purple" onclick="openDeviceRecoveryModal('developer')">🛠️ دخول المطور</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (fsStatus?.configured && fsStatus?.offlineDetected) {
+    banner.style.display = 'block';
+    banner.className = 'card info-box';
+    banner.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <span>📴 <b>وضع العمل المحلي المفعل تلقائياً:</b> تعذر الاتصال بـ Firestore (لا يوجد إنترنت حالياً) — كافة بياناتك محفوظة بأمان على الجهاز.</span>
+        <button type="button" class="small blue" onclick="openCloudModal()">☁️ فحص السحابة</button>
+      </div>`;
+    return;
+  }
+
+  banner.style.display = 'none';
 }
 
 export function showSectionSubTab(sectionId, subTabId) {
@@ -1897,6 +2935,11 @@ export function showSectionSubTab(sectionId, subTabId) {
     btn.classList.toggle('active', btn.getAttribute('data-subtab') === targetId);
   });
 
+  if (sectionId === 'sec-today') {
+    if (targetId === 'st-sessions' || targetId === 'st-upcoming') renderTodaySessions();
+    if (targetId === 'st-alerts') renderIncompleteAlerts();
+    if (targetId === 'st-directives') renderDirectivesPanel();
+  }
   if (sectionId === 'sec-case' && targetId === 'sc-appointments') {
     renderCaseAppointmentsTab();
   }
@@ -1906,11 +2949,21 @@ export function showSectionSubTab(sectionId, subTabId) {
   if (sectionId === 'sec-staff' && targetId === 'sstf-workspace') {
     renderSpecialistWorkspace(state.focusedStaffId || '');
   }
+  if (sectionId === 'sec-generator' && targetId === 'sgen-branches') {
+    renderGeneratorBranchesTable();
+  }
+  if (sectionId === 'sec-export' && targetId === 'sexp-theme') {
+    syncThemeControlsUI();
+  }
 }
 
 export function showMainTab(id) {
   if (id === 'sec-generator' && isGeneratorLockedEdition()) {
     showToast('🔒 مركز توليد النسخ مغلق داخل النسخ المخصصة ومحمي ضد إعادة الاستنساخ');
+    return;
+  }
+  if (id === 'sec-developer' && (isCentralRestrictedEdition() || isGeneratorLockedEdition())) {
+    showToast('🔒 إعدادات المطور محصورة للمطور أسامة الصماد فقط ولا يمكن فتحها من حساب الإدارة المركزية أو الفروع');
     return;
   }
 
@@ -1936,7 +2989,13 @@ export function showMainTab(id) {
   });
 
   document.querySelectorAll('.sidebar-nav-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.getAttribute('data-sec') === id);
+    const isMatch = btn.getAttribute('data-sec') === id;
+    btn.classList.toggle('active', isMatch);
+    if (isMatch) {
+      const parentGroup = btn.closest('.sidebar-acc-group');
+      const gId = parentGroup?.getAttribute('data-group-id');
+      if (gId) toggleSidebarGroup(gId, true);
+    }
   });
 
   const savedSub = state.sectionSubTabs?.[id];
@@ -1954,6 +3013,7 @@ export function showMainTab(id) {
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (id === 'sec-today') {
+    renderDashboardCompactOverview();
     renderTodaySessions();
     renderIncompleteAlerts();
     renderDirectivesPanel();
@@ -1965,6 +3025,7 @@ export function showMainTab(id) {
   if (id === 'sec-central') renderCentralHub();
   if (id === 'sec-generator') {
     renderGeneratorPermissionUI();
+    renderGeneratorBranchesTable();
     renderGeneratedBuilds();
   }
   if (id === 'sec-developer') refreshDeveloperPanel();
@@ -1976,8 +3037,12 @@ export function refreshAllModules() {
   try {
     applyDesktopSidebarCollapsedState(localStorage.getItem('kadroon_sidebar_collapsed') === '1');
   } catch {}
+  initSidebarAccordionState();
+  syncFullscreenButtonsUI();
   refreshBranchDropdowns();
   renderGeneratorPermissionUI();
+  renderGeneratorBranchesTable();
+  renderSystemBannerStatus();
   renderCases();
   renderEvents();
   renderAttendance();
@@ -1991,6 +3056,7 @@ export function refreshAllModules() {
   renderDirectivesPanel();
   renderIncompleteAlerts();
   renderAlertsBadge();
+  renderDashboardCompactOverview();
   renderArchiveModule();
   renderGeneratedBuilds();
   renderSidebarBranches();
@@ -2070,9 +3136,32 @@ export function registerBranchHubGlobals() {
     lockDeveloperOwnerSession,
     isAuthorizedDeveloperOwner,
     isGeneratorLockedEdition,
+    isCentralRestrictedEdition,
+    isDeveloperSettingsAllowed,
     renderGeneratorPermissionUI,
+    renderGeneratorBranchesTable,
+    regenerateBranchCredentials,
+    copyBranchCredentials,
+    prepareEditionForBranchRow,
+    refreshDeveloperBranchesAdminPanel,
+    quickUnlockDeveloperFromSettings,
+    saveDeveloperBranchChanges,
+    revokeDeviceForBranch,
+    unrevokeDeviceForBranch,
+    syncAllBranchesToFirestoreNow,
+    openDeviceRecoveryModal,
+    recoverBranchDeviceWithCredentials,
+    loginDeveloperFromModal,
+    renderSystemBannerStatus,
     normalizeLegacyBranches,
     refreshDeveloperPanel,
+    toggleSidebarGroup,
+    toggleSidebarIconOnlyMode,
+    toggleAppFullscreen,
+    syncFullscreenButtonsUI,
+    cycleQuickFontSize,
+    renderDashboardCompactOverview,
+    setDashboardCardTab,
   });
 }
 

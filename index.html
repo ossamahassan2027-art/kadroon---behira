@@ -10,6 +10,9 @@
   <meta property="og:description" content="kadroon - البحيره | نظام متكامل لإدارة ملفات حالات قادرون باختلاف بمحافظة البحيرة - الفروع الأربعة والإدارة المركزية والمواعيد والموظفين والمناسبات والتقارير وسجل الحفظ والمزامنة السحابية" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Noto+Kufi+Arabic:wght@400;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -29,7 +32,11 @@
       --text-muted: #475569;
       --border-hairline: #cbd5e1;
       --table-head-bg: #1e3a8a;
+      --font-family-base: 'Cairo', 'Segoe UI', 'Tahoma', 'Arial', system-ui, -apple-system, sans-serif;
       --font-size-base: 16px;
+      --content-max-w: 1100px;
+      --panel-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --icon-scale: 1;
       --card-pad: 18px;
       --card-margin: 14px;
       --grid-gap: 12px;
@@ -41,7 +48,7 @@
 
     * {
       box-sizing: border-box;
-      font-family: 'Cairo', 'Segoe UI', 'Tahoma', 'Arial', system-ui, -apple-system, sans-serif;
+      font-family: var(--font-family-base);
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -70,25 +77,25 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* شريط علوي رشيق ومتجاوب بدون تداخل */
+    /* شريط علوي عصري متجاوب يطابق التصميم المرجعي دون أي تداخل */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 60;
-      background: var(--theme-primary);
-      color: #ffffff;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.14);
+      background: linear-gradient(90deg, #0b1324 0%, color-mix(in srgb, var(--theme-primary) 34%, #0f172a) 100%);
+      color: #f8fafc;
+      border-bottom: 1px solid rgba(125, 211, 252, 0.18);
+      box-shadow: 0 4px 16px rgba(2, 6, 23, 0.28);
     }
 
     .topbar-inner {
-      max-width: 1440px;
+      max-width: 1480px;
       margin: 0 auto;
       padding: 8px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 8px 12px;
       flex-wrap: wrap;
     }
 
@@ -96,15 +103,99 @@
     .topbar-end {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       flex-wrap: wrap;
+    }
+
+    .topbar-brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 10px;
+      background: rgba(2, 132, 199, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      color: #e0f2fe;
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .topbar-live-counters {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .tlc-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .tlc-active { color: #4ade80; }
+    .tlc-wait { color: #fbbf24; }
+    .tlc-cut { color: #f87171; }
+    .tlc-sch { color: #38bdf8; }
+
+    .topbar-nav-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 5px 11px;
+      margin: 0;
+      width: auto;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.4;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .topbar-nav-chip:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    .topbar-nav-chip.topbar-amber {
+      background: linear-gradient(135deg, rgba(217, 119, 6, 0.28), rgba(180, 83, 9, 0.42));
+      border-color: rgba(251, 191, 36, 0.5);
+      color: #fef3c7;
+    }
+
+    .topbar-nav-chip.topbar-sky {
+      background: rgba(2, 132, 199, 0.26);
+      border-color: rgba(56, 189, 248, 0.48);
+      color: #e0f2fe;
+    }
+
+    .topbar-nav-chip.topbar-alert {
+      background: rgba(220, 38, 38, 0.28);
+      border-color: rgba(248, 113, 113, 0.52);
+      color: #fee2e2;
     }
 
     .mobile-menu-btn,
     .desktop-sidebar-toggle-btn {
       flex: 0 0 auto !important;
-      min-height: 38px !important;
-      padding: 6px 12px !important;
+      min-height: 36px !important;
+      padding: 5px 11px !important;
       width: auto !important;
       margin: 0 !important;
       display: inline-flex;
@@ -115,66 +206,154 @@
 
     .desktop-sidebar-toggle-btn {
       display: none;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.34);
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.3);
       color: #ffffff;
-      border-radius: var(--radius-control);
-      font-size: 13px;
+      border-radius: 9px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
     }
 
     .desktop-sidebar-toggle-btn:hover {
-      background: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.24);
     }
 
     .edition-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.34);
-      color: #ffffff;
-      padding: 6px 12px;
-      min-height: 38px;
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.44);
+      color: #fde68a;
+      padding: 5px 11px;
+      min-height: 36px;
       width: auto;
       margin: 0;
-      border-radius: var(--radius-control);
-      font-size: 13px;
+      border-radius: 9px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .theme-toggle-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.34);
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       color: #ffffff;
-      padding: 6px 12px;
-      min-height: 38px;
+      padding: 5px 11px;
+      min-height: 36px;
       width: auto;
       margin: 0;
-      border-radius: var(--radius-control);
-      font-size: 13px;
+      border-radius: 9px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .theme-toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    /* شريط الحالة والإجراءات السريعة أسفل الشريط العلوي */
+    .system-status-strip {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .system-status-strip {
+      background: #0d1526;
+      border-bottom-color: #1f2e4a;
+    }
+
+    .status-strip-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-strip-start,
+    .status-strip-end {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-strip-autosave {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #15803d;
+      background: rgba(22, 163, 74, 0.1);
+      border: 1px solid rgba(22, 163, 74, 0.28);
+      padding: 4px 10px;
+      border-radius: 8px;
+      line-height: 1.45;
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .status-strip-autosave {
+      color: #4ade80;
+      background: rgba(22, 163, 74, 0.16);
+      border-color: rgba(74, 222, 128, 0.32);
+    }
+
+    .strip-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 5px 10px;
+      min-height: 34px;
+      width: auto;
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.4;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .strip-action-btn:hover {
+      border-color: var(--theme-accent);
+      color: var(--heading-color);
+      background: color-mix(in srgb, var(--theme-accent) 10%, var(--bg-subtle));
     }
 
     .cloud-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(15, 23, 42, 0.42);
-      padding: 6px 12px;
-      min-height: 38px;
-      border-radius: var(--radius-control);
-      font-size: 13px;
+      background: var(--bg-subtle);
+      padding: 4px 11px;
+      min-height: 34px;
+      border-radius: 8px;
+      font-size: 12.5px;
       font-weight: 700;
-      border: 1px solid rgba(255, 255, 255, 0.28);
+      border: 1px solid var(--border-hairline);
       cursor: pointer;
-      color: #ffffff;
+      color: var(--text-main);
+      line-height: 1.45;
+    }
+
+    .cloud-pill:hover {
+      border-color: var(--theme-accent);
     }
 
     .dot {
@@ -186,20 +365,20 @@
     }
 
     .dot.online {
-      background: #4ade80;
-      box-shadow: 0 0 8px #4ade80;
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
     }
 
     .dot.offline {
-      background: #f87171;
+      background: #ef4444;
     }
 
     .dot.syncing {
-      background: #facc15;
+      background: #eab308;
     }
 
     .dot.local {
-      background: #94a3b8;
+      background: #64748b;
     }
 
     /* هيكل التطبيق المتجاوب */
@@ -220,7 +399,7 @@
 
     .container {
       padding: 14px;
-      max-width: 1100px;
+      max-width: var(--content-max-w, 1100px);
       width: 100%;
       margin: 0 auto;
     }
@@ -445,7 +624,7 @@
       display: inline-block;
     }
 
-    /* القائمة الجانبية: أزرار أفقية واضحة في الأعلى على الموبايل + قائمة يمنى أنيقة على الديسكتوب */
+    /* القائمة الجانبية المنظمة القابلة للطي بمجموعات مرقمة ومهام سريعة وزر ملء الشاشة */
     .drawer-backdrop {
       display: none;
     }
@@ -453,24 +632,188 @@
     .sidebar-drawer {
       background: var(--bg-surface);
       color: var(--text-main);
-      padding: 14px;
-      scrollbar-width: thin;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      padding: 12px;
+      overflow: visible;
+      box-shadow: var(--panel-shadow);
       border: 1px solid var(--border-hairline);
-      transition: width 0.22s ease, opacity 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: width 0.22s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .drawer-head h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.4;
+      text-align: right;
+      color: var(--heading-color);
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .drawer-head-tools {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .drawer-mini-btn {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 4px 8px;
+      min-height: 30px;
+      width: auto;
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .drawer-mini-btn:hover {
+      border-color: var(--theme-accent);
+      color: var(--heading-color);
+    }
+
+    .sidebar-accordion-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sidebar-acc-group {
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .sidebar-acc-head {
+      width: 100%;
+      margin: 0;
+      padding: 8px 10px;
+      min-height: 38px;
+      background: transparent;
+      color: var(--text-main);
+      border: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.45;
+      text-align: right;
+      cursor: pointer;
+    }
+
+    .sidebar-acc-head:hover {
+      background: rgba(var(--theme-accent-rgb), 0.08);
+      color: var(--heading-color);
+    }
+
+    .acc-head-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .acc-ico {
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .acc-num {
+      color: var(--theme-accent);
+      font-weight: 800;
+    }
+
+    .acc-arrow {
+      font-size: 11px;
+      color: var(--text-muted);
+      transition: transform 0.16s ease;
+      flex-shrink: 0;
+    }
+
+    .sidebar-acc-group[data-collapsed="true"] .acc-arrow {
+      transform: rotate(90deg);
+    }
+
+    .sidebar-acc-body {
+      padding: 4px 8px 8px;
+      border-top: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .sidebar-acc-group[data-collapsed="true"] > .sidebar-acc-body {
+      display: none;
+    }
+
+    .sidebar-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .sidebar-quick-chip {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 6px 7px;
+      min-height: 34px;
+      width: 100%;
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.35;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      text-align: center;
+      cursor: pointer;
+      white-space: normal;
+    }
+
+    .sidebar-quick-chip:hover {
+      background: rgba(var(--theme-accent-rgb), 0.12);
+      border-color: var(--theme-accent);
+      color: var(--heading-color);
     }
 
     .sidebar-group-title {
       font-size: 13px;
       font-weight: 800;
       color: var(--heading-color);
-      margin: 10px 0 8px;
+      margin: 8px 0 6px;
+      line-height: 1.5;
     }
 
     .sidebar-nav {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 5px;
     }
 
     .sidebar-nav-btn {
@@ -478,31 +821,37 @@
       color: var(--text-main);
       border: 1px solid var(--border-hairline);
       text-align: right;
-      padding: 10px 14px;
-      min-height: 44px;
+      padding: 7px 10px;
+      min-height: 38px;
       height: auto;
       width: 100%;
       margin: 0;
-      border-radius: var(--radius-control);
-      font-size: 14.5px;
+      border-radius: 9px;
+      font-size: 13px;
       font-weight: 700;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       white-space: normal;
       overflow: visible;
       line-height: 1.45;
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+      transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
 
-    .sidebar-nav-btn > span:first-child {
+    .sidebar-nav-lead {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       flex: 1 1 auto;
       min-width: 0;
       white-space: normal;
-      overflow: visible;
-      word-break: normal;
       overflow-wrap: break-word;
+    }
+
+    .nav-ico-lead {
+      flex-shrink: 0;
+      font-size: 14.5px;
     }
 
     .sidebar-nav-btn:hover {
@@ -521,64 +870,44 @@
     .nav-badge-count {
       display: none;
       flex-shrink: 0;
-      background: #ea580c;
+      background: #c2410c;
       color: #ffffff;
       border-radius: 8px;
-      padding: 2px 8px;
-      font-size: 12px;
+      padding: 2px 7px;
+      font-size: 11.5px;
       font-weight: 800;
-    }
-
-    .drawer-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border-hairline);
-    }
-
-    .drawer-head h2 {
-      margin: 0;
-      font-size: 16.5px;
-      line-height: 1.4;
-      text-align: right;
-      color: var(--heading-color);
-    }
-
-    .drawer-head button {
-      flex: 0 0 auto;
+      line-height: 1.35;
     }
 
     .drawer-sub {
-      font-size: 12.5px;
+      font-size: 11.5px;
       color: var(--text-muted);
-      margin: 4px 0 10px;
-      line-height: 1.55;
+      margin: 2px 0 4px;
+      line-height: 1.45;
       white-space: normal;
     }
 
     .divider {
       border: 0;
       border-top: 1px solid var(--border-hairline);
-      margin: 12px 0;
+      margin: 8px 0;
     }
 
     .branch-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      padding: 10px 12px;
-      border-radius: var(--radius-control);
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 9px;
       border: 1px solid var(--border-hairline);
-      margin: 6px 0;
+      margin: 3px 0;
       cursor: pointer;
       background: var(--bg-subtle);
       color: var(--text-main);
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
+      line-height: 1.45;
       width: 100%;
       text-align: right;
       transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -599,35 +928,55 @@
     }
 
     .branch-meta {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--text-muted);
-      font-weight: 500;
-      line-height: 1.45;
+      font-weight: 600;
+      line-height: 1.4;
       white-space: normal;
     }
 
     .nav-tag {
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 700;
-      color: var(--theme-accent);
+      color: var(--heading-color);
       white-space: nowrap;
       flex-shrink: 0;
     }
 
-    .drawer-actions {
+    .sidebar-fullscreen-btn {
+      margin-top: 4px;
+      width: 100%;
+      min-height: 38px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: var(--bg-subtle);
+      color: var(--heading-color);
+      border: 1px dashed var(--border-hairline);
+      font-size: 12.5px;
+      font-weight: 700;
       display: flex;
-      flex-direction: column;
-      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
     }
 
+    .sidebar-fullscreen-btn:hover {
+      border-color: var(--theme-accent);
+      background: rgba(var(--theme-accent-rgb), 0.08);
+    }
+
+    /* وضع الموبايل والتابلت: مجموعات مرقمة متجاوبة بدون قص أو تمرير أفقي */
     @media (max-width: 1023px) {
       .topbar {
         position: static;
       }
+      .topbar-live-counters,
       .mobile-menu-btn,
       .mobile-close-btn,
       .drawer-backdrop,
       .desktop-sidebar-toggle-btn,
+      #sidebarIconOnlyBtn,
       .drawer-head button[title="طي القائمة الجانبية"],
       .drawer-sub {
         display: none !important;
@@ -638,66 +987,40 @@
         max-width: 100%;
         height: auto;
         right: auto;
+        overflow: visible;
         border-radius: 0 0 var(--radius-card) var(--radius-card);
         border-top: 0;
-        padding: 12px 14px 14px;
+        padding: 10px 12px 12px;
       }
-      .sidebar-nav {
+      .sidebar-quick-grid {
+        grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      }
+      .sidebar-acc-body .sidebar-nav {
         display: flex;
         flex-direction: row;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        gap: 8px;
-        padding: 2px 2px 8px;
-        -webkit-overflow-scrolling: touch;
+        flex-wrap: wrap;
+        gap: 6px;
       }
       .sidebar-nav-btn {
-        flex: 0 0 auto;
+        flex: 1 1 160px;
         width: auto;
-        min-height: 44px;
-        padding: 8px 14px;
-        font-size: 14.5px;
-        white-space: nowrap;
-        justify-content: center;
-        text-align: center;
-      }
-      .sidebar-nav-btn > span:first-child {
-        flex: 0 0 auto;
-        white-space: nowrap;
+        min-height: 40px;
       }
       #sidebarBranchesList {
         display: flex;
         flex-direction: row;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        gap: 8px;
-        padding: 2px 2px 8px;
-        -webkit-overflow-scrolling: touch;
+        flex-wrap: wrap;
+        gap: 6px;
       }
       .branch-item {
-        flex: 0 0 auto;
+        flex: 1 1 190px;
         width: auto;
-        min-width: 210px;
+        min-width: 0;
         margin: 0;
-        min-height: 52px;
-      }
-      .drawer-actions {
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      .drawer-actions button {
-        flex: 1 1 170px;
-        margin: 0;
-      }
-      .divider {
-        margin: 8px 0;
-      }
-      .sidebar-group-title {
-        margin: 6px 0;
       }
     }
 
+    /* وضع الديسكتوب: قائمة يمنى متزنة بدون شريط تمرير مزعج + دعم وضع الأيقونات فقط */
     @media (min-width: 1024px) {
       .mobile-menu-btn,
       .mobile-close-btn,
@@ -708,26 +1031,26 @@
         display: inline-flex;
       }
       .app-shell {
+        max-width: 1480px;
         flex-direction: row;
         align-items: flex-start;
-        gap: 20px;
+        gap: 18px;
         padding: 0 16px;
       }
       .sidebar-drawer {
-        position: sticky;
-        top: calc(var(--topbar-h, 58px) + 12px);
+        position: static;
+        top: auto;
         right: auto;
-        width: 274px;
-        min-width: 274px;
-        max-width: 274px;
+        width: 280px;
+        min-width: 280px;
+        max-width: 280px;
         flex-shrink: 0;
-        max-height: calc(100vh - var(--topbar-h, 58px) - 24px);
-        max-height: calc(100dvh - var(--topbar-h, 58px) - 24px);
-        overflow-y: auto;
-        overflow-x: hidden;
-        overscroll-behavior: contain;
+        max-height: none;
+        height: auto;
+        overflow: visible;
         border-radius: var(--radius-card);
-        margin-top: 18px;
+        margin-top: 16px;
+        margin-bottom: 18px;
         z-index: 20;
       }
       .app-shell.sidebar-collapsed {
@@ -744,21 +1067,67 @@
         opacity: 0;
         pointer-events: none;
       }
+      .app-shell.sidebar-icon-only .sidebar-drawer {
+        width: 78px;
+        min-width: 78px;
+        max-width: 78px;
+        padding: 10px 6px;
+      }
+      .app-shell.sidebar-icon-only .drawer-head {
+        flex-direction: column;
+        justify-content: center;
+      }
+      .app-shell.sidebar-icon-only .drawer-head h2,
+      .app-shell.sidebar-icon-only .acc-num,
+      .app-shell.sidebar-icon-only .acc-title-text,
+      .app-shell.sidebar-icon-only .acc-arrow,
+      .app-shell.sidebar-icon-only .nav-label-text,
+      .app-shell.sidebar-icon-only .nav-tag,
+      .app-shell.sidebar-icon-only .branch-meta,
+      .app-shell.sidebar-icon-only .drawer-sub,
+      .app-shell.sidebar-icon-only .sidebar-fs-text {
+        display: none !important;
+      }
+      .app-shell.sidebar-icon-only .sidebar-acc-head {
+        justify-content: center;
+        padding: 8px 4px;
+      }
+      .app-shell.sidebar-icon-only .acc-head-main {
+        justify-content: center;
+      }
+      .app-shell.sidebar-icon-only .sidebar-acc-body {
+        padding: 4px;
+      }
+      .app-shell.sidebar-icon-only .sidebar-quick-grid {
+        grid-template-columns: 1fr;
+      }
+      .app-shell.sidebar-icon-only .sidebar-nav-btn,
+      .app-shell.sidebar-icon-only .branch-item {
+        justify-content: center;
+        padding: 8px 4px;
+      }
+      .app-shell.sidebar-icon-only .sidebar-nav-lead {
+        justify-content: center;
+      }
+      .app-shell.sidebar-icon-only .nav-badge-count {
+        display: none !important;
+      }
       .container {
-        max-width: 1100px;
-        padding: 18px 8px 32px;
+        max-width: var(--content-max-w, 1140px);
+        padding: 16px 8px 32px;
       }
     }
 
-    /* البطاقات البيضاء بظل ناعم وزوايا دائرية */
+    /* البطاقات بظل ناعم وزوايا متناسقة */
     .card {
       background: var(--bg-surface);
       color: var(--text-main);
       border-radius: var(--radius-card);
       padding: var(--card-pad);
       margin: var(--card-margin) 0;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      box-shadow: var(--panel-shadow);
       border: 1px solid var(--border-hairline);
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
     .card.blue { border-color: rgba(37, 99, 235, 0.4); }
@@ -1495,66 +1864,207 @@
       margin: 0;
     }
 
-    /* النوافذ المنبثقة بدون تداخلات */
+    /* النوافذ المنبثقة بوضع ملء الشاشة 100vw × 100vh مع دعم التداخل والتجاوب التام */
+    body.modal-scroll-locked {
+      overflow: hidden !important;
+      height: 100vh !important;
+      overscroll-behavior: none;
+    }
+
+    @keyframes fsModalFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
     .modal {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.65);
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(4px);
       display: none;
-      z-index: 500;
-      overflow-y: auto;
-      padding: 16px 12px;
+      z-index: 600;
+      overflow: hidden;
+      padding: 0;
+      direction: rtl;
     }
 
     .modal.open {
       display: flex;
-      align-items: flex-start;
-      justify-content: center;
+      align-items: stretch;
+      justify-content: stretch;
+      animation: fsModalFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .modal-box {
       background: var(--bg-surface);
       color: var(--text-main);
-      border-radius: var(--radius-card);
-      padding: 18px;
-      width: 100%;
-      max-width: 820px;
-      margin: auto 0;
-      max-height: calc(100vh - 32px);
-      overflow-y: auto;
+      border-radius: 0;
+      padding: 0;
+      width: 100vw;
+      max-width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       line-height: 1.75;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
-      border: 1px solid var(--border-hairline);
+      box-shadow: none;
+      border: 0;
     }
 
     .modal-header {
+      flex: 0 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 10px 14px;
       position: sticky;
-      top: -18px;
+      top: 0;
       background: var(--bg-surface);
-      margin: -18px -18px 14px;
-      padding: 14px 18px;
+      margin: 0;
+      padding: 12px clamp(14px, 3vw, 32px);
       border-bottom: 1px solid var(--border-hairline);
-      z-index: 5;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      z-index: 25;
+    }
+
+    .modal-header-title-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 240px;
     }
 
     .modal-header h2 {
       margin: 0;
-      font-size: 18px;
+      font-size: clamp(16px, 2.2vw, 20px);
+      font-weight: 800;
       text-align: right;
       color: var(--heading-color);
+      line-height: 1.35;
+    }
+
+    .modal-header-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 0 0 auto;
     }
 
     .modal-header button {
       flex: 0 0 auto;
+      width: auto;
+      margin: 0;
+    }
+
+    .modal-close-hero-btn {
+      min-height: 44px;
+      padding: 8px 18px !important;
+      font-size: 14px !important;
+      font-weight: 800 !important;
+      border-radius: var(--radius-control);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .modal-body-content {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      padding: 18px clamp(14px, 3vw, 36px) 32px;
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
       word-break: normal;
       overflow-wrap: break-word;
+    }
+
+    .modal-footer-actions {
+      flex: 0 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 12px clamp(14px, 3vw, 36px);
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border-hairline);
+      margin: 0 !important;
+      z-index: 20;
+    }
+
+    .modal-layer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 6px;
+      background: rgba(var(--theme-accent-rgb), 0.12);
+      color: var(--heading-color);
+      border: 1px solid rgba(var(--theme-accent-rgb), 0.28);
+    }
+
+    .case-card.fs-card-clickable,
+    .schedule-rule-card.fs-card-clickable,
+    .service-flow-card.fs-card-clickable,
+    .branch-hub-card.fs-card-clickable,
+    .case-card:has(.link-name-btn, [data-open-fullscreen]),
+    .schedule-rule-card:has(.link-name-btn, [data-open-fullscreen]),
+    .branch-hub-card,
+    #reportPreview {
+      cursor: pointer;
+      transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
+    }
+
+    .case-card.fs-card-clickable:hover,
+    .schedule-rule-card.fs-card-clickable:hover,
+    .service-flow-card.fs-card-clickable:hover,
+    .branch-hub-card.fs-card-clickable:hover,
+    .case-card:has(.link-name-btn, [data-open-fullscreen]):hover,
+    .schedule-rule-card:has(.link-name-btn, [data-open-fullscreen]):hover,
+    .branch-hub-card:hover {
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    @media (max-width: 640px) {
+      .modal-header {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .modal-header-title-wrap {
+        flex: 1 1 100%;
+      }
+      .modal-header-actions {
+        width: 100%;
+        justify-content: flex-end;
+      }
+      .modal-close-hero-btn {
+        min-height: 44px;
+        padding: 8px 14px !important;
+      }
+      .modal-body-content {
+        padding: 14px 12px 26px;
+      }
+      .modal-footer-actions {
+        padding: 10px 12px;
+      }
     }
 
     /* فوتر حقوق الملكية في سطرين منسقين مضغوطين دون قطع */
@@ -2278,6 +2788,551 @@
       color: #fecaca;
     }
 
+    .cred-code-pill {
+      display: inline-block;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      user-select: all;
+      color: var(--heading-color);
+    }
+
+    .table-scroll-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* لوحة المتابعة الشاملة داخل الداشبورد فقط وبوضع غير ثابت */
+    .dashboard-overview-card {
+      position: static !important;
+    }
+
+    .case-gift-title {
+      color: #be185d;
+    }
+
+    /* أنماط البطاقات والأيقونات والحركة السلسة */
+    [data-panel-style="flat"] .card,
+    [data-panel-style="flat"] .sidebar-drawer,
+    [data-panel-style="flat"] .case-card,
+    [data-panel-style="flat"] .branch-hub-card {
+      box-shadow: none !important;
+    }
+
+    [data-panel-style="glass"] .card,
+    [data-panel-style="glass"] .sidebar-drawer {
+      backdrop-filter: blur(10px);
+      background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+    }
+
+    .nav-ico,
+    .section-ico,
+    .theme-swatch-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(1em * var(--icon-scale, 1));
+      line-height: 1.2;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    [data-icon-style="outline"] .sidebar-nav-btn,
+    [data-icon-style="outline"] .subtab-bar button {
+      border-width: 1.5px;
+    }
+
+    [data-icon-style="filled"] .sidebar-nav-btn {
+      background: color-mix(in srgb, var(--theme-accent) 7%, var(--bg-subtle));
+    }
+
+    [data-icon-style="filled"] .sidebar-nav-btn.active {
+      background: var(--theme-accent);
+    }
+
+    [data-icon-size="lg"] .sidebar-nav-btn {
+      font-size: 14.5px;
+      padding: 8px 12px;
+    }
+
+    [data-icon-size="sm"] .sidebar-nav-btn {
+      font-size: 13px;
+      padding: 6px 10px;
+    }
+
+    /* بطاقات القوالب الجاهزة في الإعدادات */
+    .theme-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+
+    .theme-preset-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1.5px solid var(--border-hairline);
+      border-radius: var(--radius-control);
+      padding: 11px 13px;
+      min-height: 54px;
+      margin: 0;
+      text-align: right;
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.45;
+      transition: border-color 0.16s ease, transform 0.12s ease, background-color 0.16s ease;
+    }
+
+    .theme-preset-card:hover {
+      border-color: var(--theme-accent);
+      transform: translateY(-1px);
+    }
+
+    .theme-preset-card.active {
+      border-color: var(--theme-accent);
+      background: color-mix(in srgb, var(--theme-accent) 12%, var(--bg-surface));
+      color: var(--heading-color);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent) 28%, transparent);
+    }
+
+    .theme-preset-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .theme-preset-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(15, 23, 42, 0.25);
+      display: inline-block;
+    }
+
+    /* انتقال سلس بين الأقسام والتبويبات ومنع تداخل الأسطر العربية */
+    @keyframes sectionFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    main > .container > section[style*="display: block"],
+    .section-subpanel[data-active="true"] {
+      animation: sectionFadeIn 160ms ease-out;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    h1, h2, h3, h4, p, label, li, td, th, button, .badge, .meta {
+      line-height: 1.65;
+    }
+
+    /* تباين عالٍ وموثوق للثيم الداكن الكحلي والوضع الليلي والتقارير */
+    :is(.dark-theme, [data-theme="dark"]) .badge-green {
+      background: rgba(22, 163, 74, 0.24);
+      color: #86efac;
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .badge-red {
+      background: rgba(220, 38, 38, 0.24);
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.38);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .badge-blue {
+      background: rgba(2, 132, 199, 0.26);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .badge-yellow {
+      background: rgba(217, 119, 6, 0.26);
+      color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.38);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .badge-purple {
+      background: rgba(124, 58, 237, 0.26);
+      color: #ddd6fe;
+      border: 1px solid rgba(167, 139, 250, 0.38);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .error-text {
+      color: #fca5a5;
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .case-gift-title {
+      color: #f472b6;
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) #reportPreview,
+    :is(.dark-theme, [data-theme="dark"]) #casePreviewBox {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) #reportPreview [style*="color:#0f766e"],
+    :is(.dark-theme, [data-theme="dark"]) #casePreviewBox [style*="color:#0f766e"] {
+      color: var(--heading-color) !important;
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) #reportPreview [style*="color:#475569"],
+    :is(.dark-theme, [data-theme="dark"]) #reportPreview [style*="color:#334155"],
+    :is(.dark-theme, [data-theme="dark"]) #casePreviewBox [style*="color:#475569"],
+    :is(.dark-theme, [data-theme="dark"]) #casePreviewBox [style*="color:#334155"] {
+      color: var(--text-muted) !important;
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) #reportPreview [style*="background:#fff"],
+    :is(.dark-theme, [data-theme="dark"]) #reportPreview [style*="background:#ffffff"] {
+      background: var(--bg-surface) !important;
+      color: var(--text-main) !important;
+    }
+
+    [data-theme-preset="warm-cream-gold"] .card {
+      border-color: #e5d4b3;
+    }
+
+    [data-theme-preset="warm-cream-gold"] .badge-yellow {
+      background: #fef3c7;
+      color: #78350f;
+      border: 1px solid #f59e0b;
+    }
+
+    /* تنسيق لوحة الداشبورد وبطاقات KPI الدائرية والإجراءات السريعة والكروت الموحدة المضغوطة */
+    .dash-summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      border-radius: var(--radius-control);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .dash-summary-bar {
+      background: #0f172a;
+      border-color: #23324d;
+    }
+
+    .dash-summary-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dash-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      line-height: 1.45;
+      border: 1px solid transparent;
+    }
+
+    .dash-pill.pill-emerald {
+      background: rgba(22, 163, 74, 0.14);
+      color: #15803d;
+      border-color: rgba(22, 163, 74, 0.32);
+    }
+
+    .dash-pill.pill-sky {
+      background: rgba(2, 132, 199, 0.14);
+      color: #0369a1;
+      border-color: rgba(2, 132, 199, 0.32);
+    }
+
+    .dash-pill.pill-purple {
+      background: rgba(124, 58, 237, 0.14);
+      color: #6d28d9;
+      border-color: rgba(124, 58, 237, 0.32);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .dash-pill.pill-emerald {
+      background: rgba(22, 163, 74, 0.24);
+      color: #86efac;
+      border-color: rgba(74, 222, 128, 0.38);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .dash-pill.pill-sky {
+      background: rgba(2, 132, 199, 0.24);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.38);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .dash-pill.pill-purple {
+      background: rgba(124, 58, 237, 0.24);
+      color: #ddd6fe;
+      border-color: rgba(167, 139, 250, 0.38);
+    }
+
+    .stat.dash-kpi-grid button.stat-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .stat.dash-kpi-grid button.stat-btn {
+      background: #131d31;
+      border-color: #23324d;
+    }
+
+    .kpi-circle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 46px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+    }
+
+    .stat.dash-kpi-grid .kpi-circle b {
+      color: #ffffff;
+      font-size: 16px;
+      margin: 0;
+      line-height: 1;
+    }
+
+    .kpi-indigo { background: linear-gradient(135deg, #4f46e5, #3730a3); }
+    .kpi-emerald { background: linear-gradient(135deg, #16a34a, #15803d); }
+    .kpi-amber { background: linear-gradient(135deg, #d97706, #b45309); }
+    .kpi-red { background: linear-gradient(135deg, #dc2626, #991b1b); }
+    .kpi-teal { background: linear-gradient(135deg, #0d9488, #0f766e); }
+    .kpi-sky { background: linear-gradient(135deg, #0284c7, #0369a1); }
+    .kpi-purple { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+    .kpi-orange { background: linear-gradient(135deg, #ea580c, #c2410c); }
+    .kpi-pink { background: linear-gradient(135deg, #db2777, #9d174d); }
+    .kpi-cyan { background: linear-gradient(135deg, #0891b2, #155e75); }
+
+    .dash-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    @media (min-width: 641px) {
+      .dash-quick-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .dash-quick-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 7px 10px;
+      margin: 0;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dash-quick-btn:hover {
+      border-color: var(--theme-accent);
+      transform: translateY(-1px);
+      background: color-mix(in srgb, var(--theme-accent) 10%, var(--bg-subtle));
+    }
+
+    .dash-quick-btn.dq-primary {
+      background: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+    }
+
+    .dash-quick-btn.dq-blue {
+      background: #0369a1;
+      color: #ffffff;
+      border-color: #0369a1;
+    }
+
+    .dash-quick-btn.dq-green {
+      background: #15803d;
+      color: #ffffff;
+      border-color: #15803d;
+    }
+
+    .dash-compact-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    @media (min-width: 641px) and (max-width: 1199px) {
+      .dash-compact-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1200px) {
+      .dash-compact-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .dash-compact-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-top: 3px solid var(--theme-accent);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    :is(.dark-theme, [data-theme="dark"]) .dash-compact-card {
+      background: #111827;
+      border-color: #23324d;
+    }
+
+    .dash-compact-card.accent-card-purple { border-top-color: #8b5cf6; }
+    .dash-compact-card.accent-card-blue { border-top-color: #0284c7; }
+    .dash-compact-card.accent-card-green { border-top-color: #16a34a; }
+    .dash-compact-card.accent-card-orange { border-top-color: #ea580c; }
+
+    .dash-compact-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .dash-compact-head h4 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--heading-color);
+      line-height: 1.45;
+    }
+
+    .dash-mini-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .dash-mini-tab {
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border-hairline);
+      border-radius: 7px;
+      padding: 3px 8px;
+      min-height: 28px;
+      width: auto;
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.35;
+      cursor: pointer;
+    }
+
+    .dash-mini-tab.active {
+      background: var(--theme-accent);
+      color: #ffffff;
+      border-color: var(--theme-accent);
+    }
+
+    .dash-mini-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dash-mini-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .dash-mini-row .link-name-btn {
+      font-size: 12.5px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1 1 auto;
+    }
+
+    .dash-mini-empty {
+      padding: 12px 8px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border-radius: 8px;
+      border: 1px dashed var(--border-hairline);
+    }
+
+    @media (max-width: 640px) {
+      .status-strip-inner {
+        padding: 7px 10px;
+      }
+      .topbar-inner {
+        padding: 8px 10px;
+      }
+      .dash-summary-bar {
+        padding: 10px;
+      }
+    }
+
     /* منطقة الطباعة */
     #printArea {
       display: none;
@@ -2308,23 +3363,50 @@
 </head>
 <body>
 
-  <!-- شريط علوي رشيق للموبايل والتابلت والديسكتوب -->
+  <!-- شريط علوي عصري ومتكامل مطابق للتصميم المرجعي -->
   <div class="topbar" role="banner">
     <div class="topbar-inner">
       <div class="topbar-start">
         <button class="small dark mobile-menu-btn" type="button" onclick="toggleBranchDrawer(true)" aria-label="فتح القائمة الجانبية">☰ القائمة والفروع</button>
         <button class="desktop-sidebar-toggle-btn" id="desktopSidebarToggleBtn" type="button" onclick="toggleDesktopSidebarCollapse()" aria-label="طي أو توسيع القائمة الجانبية" title="طي أو توسيع القائمة الجانبية">☰ القائمة</button>
+        <span class="topbar-brand-pill">🧭 kadroon - البحيره</span>
         <button class="edition-badge" id="activeEditionLabel" type="button" onclick="showMainTab('sec-generator')" title="النطاق النشط للنظام">🏛️ الإدارة المركزية</button>
+        <div class="topbar-live-counters" aria-label="ملخص الحالة الفوري">
+          <span class="tlc-item tlc-active">● نشط: <b id="topbarCntActive">0</b></span>
+          <span class="tlc-item tlc-wait">● انتظار: <b id="topbarCntWait">0</b></span>
+          <span class="tlc-item tlc-cut">● منقطع: <b id="topbarCntCut">0</b></span>
+          <span class="tlc-item tlc-sch">● مجدول: <b id="topbarCntSch">0</b></span>
+        </div>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <div class="topbar-end">
+        <button type="button" class="topbar-nav-chip topbar-amber" onclick="showMainTab('sec-generator')" title="مركز توليد النسخ">🏭 مركز التوليد</button>
+        <button type="button" class="topbar-nav-chip topbar-amber" onclick="showMainTab('sec-developer')" title="لوحة المطور">🛠️ لوحة المطور</button>
+        <button type="button" class="topbar-nav-chip topbar-alert" onclick="showMainTab('sec-today');showSectionSubTab('sec-today','st-alerts')" title="التنبيهات والإشعارات">🔔 <span id="topbarAlertBadgeCount">0</span></button>
+        <button type="button" class="topbar-nav-chip topbar-sky" onclick="showMainTab('sec-today')" title="عرض الداشبورد وجلسات اليوم">📊 الداشبورد</button>
         <button type="button" class="topbar-quota-pill" id="topbarQuotaBadge" onclick="openCloudModal()" title="مراقبة استهلاك الخطة المجانية (Firebase Spark)">📊 حصة السحابة 0%</button>
-        <button type="button" class="theme-toggle-btn" onclick="openCloudMaintenanceModal()" title="صيانة السحابة وتنظيف البيانات غير الأساسية">🛠️ صيانة السحابة</button>
+        <button type="button" class="theme-toggle-btn" data-fullscreen-btn onclick="toggleAppFullscreen()" title="التبديل إلى وضع ملء الشاشة (F11)">⛶ ملء الشاشة (F11)</button>
         <button type="button" class="theme-toggle-btn" onclick="toggleQuickDarkMode()" title="تبديل الوضع الليلي/النهاري">🌓 المظهر</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- شريط الحالة والمزامنة والإجراءات السريعة أسفل الهيدر -->
+  <div class="system-status-strip" role="region" aria-label="حالة الاتصال والحفظ والمزامنة">
+    <div class="status-strip-inner">
+      <div class="status-strip-start">
         <div class="cloud-pill" id="cloudStatusBadge" onclick="openCloudModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCloudModal();}" role="button" tabindex="0" title="إعدادات السحابة والمزامنة">
           <span class="dot syncing" id="cloudDot"></span>
           <span id="cloudStatusText">جاري التهيئة...</span>
           <span id="pendingSyncCount">(0 معلق)</span>
         </div>
+        <span style="display:none" aria-hidden="true"><span id="statusBarSyncDot"></span><span id="statusBarSyncText"></span></span>
+        <span class="status-strip-autosave" id="statusBarAutoSaveTime">✓ تم الحفظ تلقائياً</span>
+      </div>
+      <div class="status-strip-end">
+        <button type="button" class="strip-action-btn" onclick="syncNowCloud(true)" title="مزامنة فورية مع السحابة">☁️ مزامنة فورية</button>
+        <button type="button" class="strip-action-btn" onclick="openCloudMaintenanceModal()" title="صيانة السحابة والبيانات">🛠️ الصيانة</button>
+        <button type="button" class="strip-action-btn" data-quick-font-btn onclick="cycleQuickFontSize()" title="تبديل حجم الخط سريعاً">T خط قياسي</button>
+        <button type="button" class="strip-action-btn" onclick="openDeviceRecoveryModal('branch')" title="دخول فرع أو استعادة التفعيل أو دخول المطور">🔐 دخول / تفعيل</button>
       </div>
     </div>
   </div>
@@ -2332,40 +3414,148 @@
   <!-- خلفية القائمة الجانبية على الموبايل والتابلت -->
   <div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleBranchDrawer(false)"></div>
 
-  <!-- الهيكل العام: القائمة الجانبية + مساحة المحتوى -->
+  <!-- الهيكل العام: القائمة الجانبية المنظمة القابلة للطي + مساحة المحتوى -->
   <div class="app-shell" id="appShell">
     <aside class="sidebar-drawer" id="branchDrawer" aria-label="القائمة الجانبية والفروع والإدارة المركزية">
       <div class="drawer-head">
-        <h2>🧭 التنقل والفروع</h2>
-        <button class="small gray" type="button" onclick="toggleDesktopSidebarCollapse()" title="طي القائمة الجانبية" style="flex:0 0 auto;min-height:32px;padding:4px 9px;font-size:12px">⇄ طي</button>
-        <button class="small red mobile-close-btn" type="button" onclick="toggleBranchDrawer(false)" aria-label="إغلاق القائمة">✕</button>
+        <h2>🧭 kadroon - البحيره</h2>
+        <div class="drawer-head-tools">
+          <button type="button" class="drawer-mini-btn" id="sidebarIconOnlyBtn" onclick="toggleSidebarIconOnlyMode()" title="التبديل إلى وضع الأيقونات فقط">🗗 أيقونة فقط</button>
+          <button type="button" class="drawer-mini-btn" onclick="toggleDesktopSidebarCollapse()" title="طي القائمة الجانبية">✕</button>
+          <button class="small red mobile-close-btn" type="button" onclick="toggleBranchDrawer(false)" aria-label="إغلاق القائمة">✕</button>
+        </div>
       </div>
 
-      <div class="sidebar-group-title">الأقسام الرئيسية</div>
-      <nav class="sidebar-nav" aria-label="أقسام النظام">
-        <button type="button" class="sidebar-nav-btn active" data-sec="sec-case" onclick="toggleBranchDrawer(false);showMainTab('sec-case')"><span>📁 ملفات الحالات</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-today" onclick="toggleBranchDrawer(false);showMainTab('sec-today')"><span>📅 جلسات اليوم والتنبيهات</span><span id="navTodayAlertBadge" class="nav-badge-count"></span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-central" onclick="toggleBranchDrawer(false);showMainTab('sec-central')"><span>🏛️ الإدارة المركزية</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-events" onclick="toggleBranchDrawer(false);showMainTab('sec-events')"><span>🎉 المناسبات والتوزيع</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-schedules" onclick="toggleBranchDrawer(false);showMainTab('sec-schedules')"><span>🗓️ جداول المواعيد</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-staff" onclick="toggleBranchDrawer(false);showMainTab('sec-staff')"><span>👥 موظفو المركز</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-reports" onclick="toggleBranchDrawer(false);showMainTab('sec-reports')"><span>📊 التقارير الدورية والشاملة</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-archive" onclick="toggleBranchDrawer(false);showMainTab('sec-archive')"><span>🗂️ سجل الحفظ والأرشيف</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-generator" onclick="toggleBranchDrawer(false);showMainTab('sec-generator')"><span>🏭 مركز توليد النسخ</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-developer" onclick="toggleBranchDrawer(false);showMainTab('sec-developer')"><span>🛠️ نسخة المطور</span></button>
-        <button type="button" class="sidebar-nav-btn" data-sec="sec-export" onclick="toggleBranchDrawer(false);showMainTab('sec-export')"><span>⚙️ الإعدادات والتصدير والسحابة</span></button>
-      </nav>
+      <div class="sidebar-accordion-list">
+        <!-- 1. الرئيسية -->
+        <div class="sidebar-acc-group" data-group-id="grp-home" data-collapsed="false">
+          <button type="button" class="sidebar-acc-head" onclick="toggleSidebarGroup('grp-home')" aria-expanded="true">
+            <span class="acc-head-main"><span class="acc-ico">🏠</span><span class="acc-num">1.</span><span class="acc-title-text">الرئيسية</span></span>
+            <span class="acc-arrow">▼</span>
+          </button>
+          <div class="sidebar-acc-body">
+            <div class="sidebar-nav">
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-today" title="الداشبورد وجلسات اليوم" onclick="toggleBranchDrawer(false);showMainTab('sec-today')">
+                <span class="sidebar-nav-lead"><span class="nav-ico-lead">📊</span><span class="nav-label-text">الداشبورد وجلسات اليوم</span></span>
+                <span id="navTodayAlertBadge" class="nav-badge-count"></span>
+              </button>
+            </div>
+          </div>
+        </div>
 
-      <hr class="divider" />
-      <div class="sidebar-group-title">🏢 الفروع</div>
-      <p class="drawer-sub">اختر فرعاً لعرض تبويباته التفصيلية (نظرة عامة، الحالات، المواعيد، الموظفون، المناسبات، التقارير)</p>
-      <div id="sidebarBranchesList"></div>
+        <!-- 2. إضافات سريعة -->
+        <div class="sidebar-acc-group" data-group-id="grp-quick-add" data-collapsed="false">
+          <button type="button" class="sidebar-acc-head" onclick="toggleSidebarGroup('grp-quick-add')" aria-expanded="true">
+            <span class="acc-head-main"><span class="acc-ico">➕</span><span class="acc-num">2.</span><span class="acc-title-text">إضافات سريعة</span></span>
+            <span class="acc-arrow">▼</span>
+          </button>
+          <div class="sidebar-acc-body">
+            <div class="sidebar-quick-grid">
+              <button type="button" class="sidebar-quick-chip" title="إضافة حالة جديدة" onclick="toggleBranchDrawer(false);showMainTab('sec-case');clearCaseForm(true)"><span class="nav-ico-lead">➕</span><span class="nav-label-text">حالة جديدة</span></button>
+              <button type="button" class="sidebar-quick-chip" title="إضافة موعد جديد" onclick="toggleBranchDrawer(false);showMainTab('sec-schedules');showSectionSubTab('sec-schedules','ssch-form')"><span class="nav-ico-lead">🗓️</span><span class="nav-label-text">موعد جديد</span></button>
+              <button type="button" class="sidebar-quick-chip" title="إضافة أخصائي جديد" onclick="toggleBranchDrawer(false);showMainTab('sec-staff');showSectionSubTab('sec-staff','sstf-form')"><span class="nav-ico-lead">👥</span><span class="nav-label-text">أخصائي جديد</span></button>
+              <button type="button" class="sidebar-quick-chip" title="إضافة مناسبة جديدة" onclick="toggleBranchDrawer(false);showMainTab('sec-events');showSectionSubTab('sec-events','sev-form')"><span class="nav-ico-lead">🎉</span><span class="nav-label-text">مناسبة جديدة</span></button>
+              <button type="button" class="sidebar-quick-chip" title="الهدية أو الواجبة" onclick="toggleBranchDrawer(false);showMainTab('sec-case');showCaseTab('ct-follow')"><span class="nav-ico-lead">🎁</span><span class="nav-label-text">هدية / واجبة</span></button>
+              <button type="button" class="sidebar-quick-chip" title="تقرير فوري" onclick="toggleBranchDrawer(false);showMainTab('sec-reports');showSectionSubTab('sec-reports','srep-builder')"><span class="nav-ico-lead">📄</span><span class="nav-label-text">تقرير فوري</span></button>
+              <button type="button" class="sidebar-quick-chip" title="سجل الحالات" onclick="toggleBranchDrawer(false);showMainTab('sec-case');showSectionSubTab('sec-case','sc-list')"><span class="nav-ico-lead">📋</span><span class="nav-label-text">سجل الحالات</span></button>
+              <button type="button" class="sidebar-quick-chip" title="بحث سريع" onclick="toggleBranchDrawer(false);document.getElementById('globalQuickSearch')?.focus();window.scrollTo({top:0,behavior:'smooth'})"><span class="nav-ico-lead">🔎</span><span class="nav-label-text">بحث سريع</span></button>
+            </div>
+          </div>
+        </div>
 
-      <hr class="divider" />
-      <div class="drawer-actions">
-        <button class="green" type="button" onclick="toggleBranchDrawer(false);showMainTab('sec-case');clearCaseForm(true)">➕ إضافة حالة جديدة</button>
-        <button class="blue" type="button" onclick="toggleBranchDrawer(false);openBranchModal()">🪟 نافذة تفاصيل الفرع</button>
+        <!-- 3. ملفات الحالات -->
+        <div class="sidebar-acc-group" data-group-id="grp-cases" data-collapsed="false">
+          <button type="button" class="sidebar-acc-head" onclick="toggleSidebarGroup('grp-cases')" aria-expanded="true">
+            <span class="acc-head-main"><span class="acc-ico">📁</span><span class="acc-num">3.</span><span class="acc-title-text">ملفات الحالات</span></span>
+            <span class="acc-arrow">▼</span>
+          </button>
+          <div class="sidebar-acc-body">
+            <div class="sidebar-nav">
+              <button type="button" class="sidebar-nav-btn active" data-sec="sec-case" title="ملفات الحالات" onclick="toggleBranchDrawer(false);showMainTab('sec-case')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">📁</span><span class="nav-label-text">ملفات الحالات</span></span></button>
+              <button type="button" class="sidebar-nav-btn" title="سجل الحالات والبحث" onclick="toggleBranchDrawer(false);showMainTab('sec-case');showSectionSubTab('sec-case','sc-list')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">📋</span><span class="nav-label-text">سجل الحالات والفلترة</span></span></button>
+              <button type="button" class="sidebar-nav-btn" title="مواعيد الحالة" onclick="toggleBranchDrawer(false);showMainTab('sec-case');showSectionSubTab('sec-case','sc-appointments')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🗓️</span><span class="nav-label-text">مواعيد الحالة</span></span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. المواعيد والأخصائيون -->
+        <div class="sidebar-acc-group" data-group-id="grp-schedules-staff" data-collapsed="true">
+          <button type="button" class="sidebar-acc-head" onclick="toggleSidebarGroup('grp-schedules-staff')" aria-expanded="false">
+            <span class="acc-head-main"><span class="acc-ico">🗓️</span><span class="acc-num">4.</span><span class="acc-title-text">المواعيد والأخصائيون</span></span>
+            <span class="acc-arrow">▼</span>
+          </button>
+          <div class="sidebar-acc-body">
+            <div class="sidebar-nav">
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-schedules" title="جداول المواعيد" onclick="toggleBranchDrawer(false);showMainTab('sec-schedules')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🗓️</span><span class="nav-label-text">جداول المواعيد</span></span></button>
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-staff" title="موظفو المركز" onclick="toggleBranchDrawer(false);showMainTab('sec-staff')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">👥</span><span class="nav-label-text">موظفو المركز</span></span></button>
+              <button type="button" class="sidebar-nav-btn" title="مكتب الأخصائي" onclick="toggleBranchDrawer(false);showMainTab('sec-staff');showSectionSubTab('sec-staff','sstf-workspace')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🩺</span><span class="nav-label-text">مكتب الأخصائي</span></span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. الفروع والإدارة المركزية -->
+        <div class="sidebar-acc-group" data-group-id="grp-branches" data-collapsed="true">
+          <button type="button" class="sidebar-acc-head" onclick="toggleSidebarGroup('grp-branches')" aria-expanded="false">
+            <span class="acc-head-main"><span class="acc-ico">🏢</span><span class="acc-num">5.</span><span class="acc-title-text">الفروع والإدارة</span></span>
+            <span class="acc-arrow">▼</span>
+          </button>
+          <div class="sidebar-acc-body">
+            <div class="sidebar-nav">
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-central" title="الإدارة المركزية" onclick="toggleBranchDrawer(false);showMainTab('sec-central')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🏛️</span><span class="nav-label-text">الإدارة المركزية</span></span></button>
+            </div>
+            <p class="drawer-sub">اختر فرعاً لعرض بياناته وتقاريره التفصيلية:</p>
+            <div id="sidebarBranchesList"></div>
+            <button class="sidebar-nav-btn" type="button" title="نافذة تفاصيل الفرع" onclick="toggleBranchDrawer(false);openBranchModal()"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🪟</span><span class="nav-label-text">نافذة تفاصيل الفرع</span></span></button>
+          </div>
+        </div>
+
+        <!-- 6. المناسبات والتقارير والأرشيف -->
+        <div class="sidebar-acc-group" data-group-id="grp-events-reports" data-collapsed="true">
+          <button type="button" class="sidebar-acc-head" onclick="toggleSidebarGroup('grp-events-reports')" aria-expanded="false">
+            <span class="acc-head-main"><span class="acc-ico">📊</span><span class="acc-num">6.</span><span class="acc-title-text">المناسبات والتقارير</span></span>
+            <span class="acc-arrow">▼</span>
+          </button>
+          <div class="sidebar-acc-body">
+            <div class="sidebar-nav">
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-events" title="المناسبات والتوزيع" onclick="toggleBranchDrawer(false);showMainTab('sec-events')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🎉</span><span class="nav-label-text">المناسبات والتوزيع</span></span></button>
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-reports" title="التقارير الدورية والشاملة" onclick="toggleBranchDrawer(false);showMainTab('sec-reports')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">📊</span><span class="nav-label-text">التقارير الدورية والشاملة</span></span></button>
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-archive" title="سجل الحفظ والأرشيف" onclick="toggleBranchDrawer(false);showMainTab('sec-archive')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🗂️</span><span class="nav-label-text">سجل الحفظ والأرشيف</span></span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7. الإدارة والتوليد -->
+        <div class="sidebar-acc-group" data-group-id="grp-admin-gen" data-collapsed="true">
+          <button type="button" class="sidebar-acc-head" onclick="toggleSidebarGroup('grp-admin-gen')" aria-expanded="false">
+            <span class="acc-head-main"><span class="acc-ico">🏭</span><span class="acc-num">7.</span><span class="acc-title-text">الإدارة والتوليد</span></span>
+            <span class="acc-arrow">▼</span>
+          </button>
+          <div class="sidebar-acc-body">
+            <div class="sidebar-nav">
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-generator" title="مركز توليد النسخ" onclick="toggleBranchDrawer(false);showMainTab('sec-generator')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🏭</span><span class="nav-label-text">مركز توليد النسخ</span></span></button>
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-developer" title="نسخة المطور" onclick="toggleBranchDrawer(false);showMainTab('sec-developer')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">🛠️</span><span class="nav-label-text">نسخة المطور</span></span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8. الإعدادات والسحابة -->
+        <div class="sidebar-acc-group" data-group-id="grp-settings" data-collapsed="true">
+          <button type="button" class="sidebar-acc-head" onclick="toggleSidebarGroup('grp-settings')" aria-expanded="false">
+            <span class="acc-head-main"><span class="acc-ico">⚙️</span><span class="acc-num">8.</span><span class="acc-title-text">الإعدادات والسحابة</span></span>
+            <span class="acc-arrow">▼</span>
+          </button>
+          <div class="sidebar-acc-body">
+            <div class="sidebar-nav">
+              <button type="button" class="sidebar-nav-btn" data-sec="sec-export" title="الإعدادات والتصدير والسحابة" onclick="toggleBranchDrawer(false);showMainTab('sec-export')"><span class="sidebar-nav-lead"><span class="nav-ico-lead">⚙️</span><span class="nav-label-text">الإعدادات والتصدير والسحابة</span></span></button>
+            </div>
+          </div>
+        </div>
       </div>
+
+      <button type="button" class="sidebar-fullscreen-btn" data-fullscreen-btn onclick="toggleAppFullscreen()" title="التبديل إلى وضع ملء الشاشة (F11)">
+        <span class="sidebar-fs-ico">⛶</span>
+        <span class="sidebar-fs-text">ملء الشاشة (F11)</span>
+      </button>
     </aside>
 
     <main class="main-content">
@@ -2388,6 +3578,8 @@
             <span id="lastSaveStatusBanner" class="save-banner">💾 ذاكرة الجهاز المحلية (LocalStorage)</span>
           </div>
         </header>
+
+        <div id="firestoreSystemBanner" style="display:none;margin-bottom:10px"></div>
 
         <!-- بحث سريع شامل للوصول لأي حالة أو موظف أو موعد أو مناسبة أو فرع بضغطة واحدة -->
         <div class="quick-search-wrap">
@@ -2418,29 +3610,57 @@
           </div>
         </section>
 
-        <!-- لوحة الإحصائيات العامة -->
-        <section class="card">
-          <h2>📊 لوحة المتابعة الشاملة</h2>
-          <div class="stat tabular-nums">
-            <button type="button" class="stat-btn" onclick="openStatModal('total')"><b id="stTotal">0</b>إجمالي الحالات</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('active')"><b id="stActive">0</b>نشطة 🟢</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('wait')"><b id="stWait">0</b>انتظار 🟡</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('cut')"><b id="stCut">0</b>منقطع 🔴</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('done')"><b id="stDone">0</b>أنهى برامجه ✅</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('schedules')"><b id="stSchedules">0</b>موعد مجدول 📅</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('staff')"><b id="stStaff">0</b>موظف بالمركز 👥</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('events')"><b id="stEvents">0</b>مناسبة 🎉</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('gifts')"><b id="stGift">0</b>هدية 🎁</button>
-            <button type="button" class="stat-btn" onclick="openStatModal('meals')"><b id="stMeal">0</b>وجبة 🍱</button>
-          </div>
-        </section>
-
-        <!-- ===== قسم جلسات وحالات اليوم + التنبيهات + تعليمات الإدارة المركزية ===== -->
+        <!-- ===== قسم الداشبورد ولوحة المتابعة الشاملة وجلسات اليوم + التنبيهات + تعليمات الإدارة المركزية ===== -->
         <section id="sec-today" style="display:none">
+          <!-- لوحة المتابعة الشاملة: تظهر داخل الداشبورد فقط وبوضع غير ثابت -->
+          <div class="card dashboard-overview-card" id="dashboardOverviewCard" style="position:static">
+            <div class="dash-summary-bar">
+              <div>
+                <h2 style="margin:0 0 6px;text-align:right">📊 لوحة المتابعة الشاملة</h2>
+                <div class="dash-summary-pills">
+                  <span class="dash-pill pill-emerald" id="heroBadgeCasesCount">الحالات: 0</span>
+                  <span class="dash-pill pill-sky" id="heroBadgeSchCount">المواعيد: 0</span>
+                  <span class="dash-pill pill-purple" id="heroBadgeStaffCount">الأخصائيون: 0</span>
+                </div>
+              </div>
+              <div class="row-btns compact-row" style="margin:0">
+                <button class="small blue" type="button" onclick="showMainTab('sec-case');clearCaseForm(true)">➕ إضافة حالة جديدة</button>
+                <button class="small green" type="button" onclick="showMainTab('sec-schedules');showSectionSubTab('sec-schedules','ssch-form')">📅 حجز موعد جديد</button>
+              </div>
+            </div>
+
+            <div class="stat dash-kpi-grid tabular-nums">
+              <button type="button" class="stat-btn" onclick="openStatModal('total')"><span class="kpi-circle kpi-indigo"><b id="stTotal">0</b></span><span>إجمالي الحالات</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('active')"><span class="kpi-circle kpi-emerald"><b id="stActive">0</b></span><span>نشطة 🟢</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('wait')"><span class="kpi-circle kpi-amber"><b id="stWait">0</b></span><span>انتظار 🟡</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('cut')"><span class="kpi-circle kpi-red"><b id="stCut">0</b></span><span>منقطع 🔴</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('done')"><span class="kpi-circle kpi-teal"><b id="stDone">0</b></span><span>أنهى برامجه ✅</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('schedules')"><span class="kpi-circle kpi-sky"><b id="stSchedules">0</b></span><span>موعد مجدول 📅</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('staff')"><span class="kpi-circle kpi-purple"><b id="stStaff">0</b></span><span>موظف بالمركز 👥</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('events')"><span class="kpi-circle kpi-orange"><b id="stEvents">0</b></span><span>مناسبة 🎉</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('gifts')"><span class="kpi-circle kpi-pink"><b id="stGift">0</b></span><span>هدية 🎁</span></button>
+              <button type="button" class="stat-btn" onclick="openStatModal('meals')"><span class="kpi-circle kpi-cyan"><b id="stMeal">0</b></span><span>وجبة 🍱</span></button>
+            </div>
+
+            <div class="dash-quick-grid">
+              <button type="button" class="dash-quick-btn dq-blue" onclick="showMainTab('sec-case');clearCaseForm(true)">➕ إضافة حالة جديدة</button>
+              <button type="button" class="dash-quick-btn dq-primary" onclick="showMainTab('sec-schedules');showSectionSubTab('sec-schedules','ssch-form')">🗓️ حجز موعد جديد</button>
+              <button type="button" class="dash-quick-btn dq-green" onclick="showMainTab('sec-staff');showSectionSubTab('sec-staff','sstf-form')">👥 إضافة أخصائي</button>
+              <button type="button" class="dash-quick-btn" onclick="showMainTab('sec-events');showSectionSubTab('sec-events','sev-form')">🎉 مناسبة / توزيع</button>
+              <button type="button" class="dash-quick-btn" onclick="document.getElementById('globalQuickSearch')?.focus();window.scrollTo({top:0,behavior:'smooth'})">🔎 بحث سريع بالنظام</button>
+              <button type="button" class="dash-quick-btn" onclick="showMainTab('sec-reports');showSectionSubTab('sec-reports','srep-builder')">📄 التقرير الفوري</button>
+              <button type="button" class="dash-quick-btn" onclick="exportAllExcel()">📦 إكسل كامل</button>
+              <button type="button" class="dash-quick-btn" onclick="syncNowCloud(true)">☁️ مزامنة فورية</button>
+            </div>
+
+            <div id="dashboardCompactCardsGrid" class="dash-compact-grid"></div>
+          </div>
+
           <div class="card teal">
             <div class="tabs-inner subtab-bar">
-              <button type="button" data-subtab="st-sessions" onclick="showSectionSubTab('sec-today','st-sessions')" class="active">📅 جلسات ومتابعات اليوم</button>
-              <button type="button" data-subtab="st-alerts" onclick="showSectionSubTab('sec-today','st-alerts')">⚠️ تنبيهات استكمال البيانات الناقصة</button>
+              <button type="button" data-subtab="st-sessions" onclick="showSectionSubTab('sec-today','st-sessions')" class="active">📅 الحضور وجلسات اليوم</button>
+              <button type="button" data-subtab="st-upcoming" onclick="showSectionSubTab('sec-today','st-upcoming')">🗓️ المهام والمتابعات القادمة (<span id="upcomingTasksCountBadge">0</span>)</button>
+              <button type="button" data-subtab="st-alerts" onclick="showSectionSubTab('sec-today','st-alerts')">⚠️ التنبيهات والإشعارات (<span id="incompleteAlertsTabCount">0</span>)</button>
               <button type="button" data-subtab="st-directives" onclick="showSectionSubTab('sec-today','st-directives')">📢 تعليمات الإدارة المركزية</button>
             </div>
           </div>
@@ -2455,6 +3675,17 @@
               <div id="todaySessionsList" class="cards-grid-compact"></div>
               <h3>🔄 متابعات الحالات المجدولة لليوم</h3>
               <div id="todayFollowCasesList" class="cards-grid-compact"></div>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="st-upcoming" data-active="false">
+            <div class="card blue">
+              <div class="section-head-row">
+                <h2>🗓️ المهام والجلسات والمتابعات القادمة (خلال 7 أيام)</h2>
+                <button class="small green" type="button" onclick="showMainTab('sec-schedules');showSectionSubTab('sec-schedules','ssch-form')">➕ جدولة مهمة جديدة</button>
+              </div>
+              <p class="muted-text">عرض منظم للمواعيد والجلسات ومتابعات الحالات القادمة خلال الأسبوع المقبل لمتابعتها وتجهيزها مبكراً.</p>
+              <div id="todayUpcomingTasksList" class="cards-grid-compact"></div>
             </div>
           </div>
 
@@ -2780,7 +4011,7 @@
 
               <div class="case-gift-section-box" id="caseGiftFormBox">
                 <div class="section-head-row" style="margin-bottom:6px">
-                  <h3 style="margin:0;color:#be185d">🎁 الهدية أو الواجبة للحالة</h3>
+                  <h3 class="case-gift-title" style="margin:0">🎁 الهدية أو الواجبة للحالة</h3>
                   <span class="badge badge-purple">حصرياً داخل ملف الحالة</span>
                 </div>
                 <p class="muted-text" style="margin-bottom:8px">سجّل أو عدّل الهدايا والوجبات والمستحقات المرتبطة بهذه الحالة مباشرة، أو أدرها من داخل نافذة المعاينة الكاملة.</p>
@@ -3651,6 +4882,7 @@
           <div class="card green">
             <div class="tabs-inner subtab-bar">
               <button type="button" data-subtab="srep-builder" onclick="showSectionSubTab('sec-reports','srep-builder')" class="active">📊 التقارير الدورية والشاملة</button>
+              <button type="button" data-subtab="srep-quick" onclick="showSectionSubTab('sec-reports','srep-quick')">⚡ تصدير سريع للأقسام</button>
               <button type="button" data-subtab="srep-case" onclick="showSectionSubTab('sec-reports','srep-case')">👁️ معاينة وطباعة ملف الحالة</button>
             </div>
           </div>
@@ -3750,11 +4982,34 @@
 
             <div class="preview-box" id="reportPreview"></div>
             <div class="row-btns">
+              <button class="small teal" type="button" onclick="openCurrentReportFullscreen()">🖥️ عرض التقرير بملء الشاشة</button>
               <button class="small purple" type="button" onclick="saveCurrentReportToArchive()">💾 حفظ التقرير في السجل</button>
               <button class="small green" type="button" onclick="exportReportExcel()">📦 تصدير التقرير Excel</button>
               <button class="small blue" type="button" onclick="exportReportWord()">📄 تصدير التقرير Word</button>
               <button class="small orange" type="button" onclick="printReport()">🖨️ طباعة / PDF</button>
               <button class="small" type="button" onclick="copyReport()">📋 نسخ التقرير</button>
+            </div>
+          </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="srep-quick" data-active="false">
+          <div class="card green">
+            <h2>⚡ التصدير السريع للأقسام والتقارير الكاملة</h2>
+            <p class="muted-text">تصدير فوري لبيانات أي قسم بصيغة Excel أو Word أو JSON أو طباعة شاملة بضغطة واحدة.</p>
+            <div class="row-btns">
+              <button class="small green" type="button" onclick="exportAllExcel()">📦 تصدير النظام بالكامل Excel</button>
+              <button class="small blue" type="button" onclick="exportAllWord()">📄 تصدير النظام بالكامل Word</button>
+              <button class="small orange" type="button" onclick="exportAllJSON()">💾 نسخة احتياطية JSON</button>
+              <button class="small" type="button" onclick="printAll()">🖨️ طباعة شاملة / PDF</button>
+            </div>
+            <hr class="divider" />
+            <div class="row-btns">
+              <button class="small green" type="button" onclick="exportSectionData('cases','excel')">📁 الحالات (Excel)</button>
+              <button class="small blue" type="button" onclick="exportSectionData('cases','word')">📁 الحالات (Word)</button>
+              <button class="small green" type="button" onclick="exportSectionData('staff','excel')">👥 الموظفون (Excel)</button>
+              <button class="small blue" type="button" onclick="exportSectionData('schedules','excel')">🗓️ المواعيد (Excel)</button>
+              <button class="small purple" type="button" onclick="exportSectionData('events','excel')">🎉 المناسبات (Excel)</button>
+              <button class="small orange" type="button" onclick="exportSectionData('archive','json')">🗂️ سجل الحفظ (JSON)</button>
             </div>
           </div>
           </div>
@@ -3820,7 +5075,32 @@
             <div class="card purple">
               <div class="tabs-inner subtab-bar">
                 <button type="button" data-subtab="sgen-builder" onclick="showSectionSubTab('sec-generator','sgen-builder')" class="active">🏭 توليد وإرسال نسخة مخصصة</button>
+                <button type="button" data-subtab="sgen-branches" onclick="showSectionSubTab('sec-generator','sgen-branches')">📋 جدول حسابات الفروع</button>
                 <button type="button" data-subtab="sgen-saved" onclick="showSectionSubTab('sec-generator','sgen-saved')">🗂️ النسخ المولدة المحفوظة</button>
+              </div>
+            </div>
+
+            <div class="section-subpanel" data-subtab="sgen-branches" data-active="false">
+              <div class="card purple">
+                <div class="section-head-row">
+                  <h2 style="margin:0">📋 جدول حسابات الفروع والإدارة المركزية (مزامن مع Firestore: branches)</h2>
+                  <button type="button" class="small green" onclick="syncAllBranchesToFirestoreNow()">☁️ مزامنة الكل لـ Firestore</button>
+                </div>
+                <p id="generatorBranchesSyncHint" class="muted-text" style="margin:6px 0 8px">أي تعديل أو توليد جديد لحسابات الفروع يُحفظ تلقائياً في مجموعة branches على Firestore.</p>
+                <div class="table-scroll-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>الفرع / الإدارة</th>
+                        <th>اسم المستخدم (Username)</th>
+                        <th>كلمة المرور (Password)</th>
+                        <th>الأجهزة</th>
+                        <th>الإجراءات</th>
+                      </tr>
+                    </thead>
+                    <tbody id="generatorBranchesTableBody"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
@@ -3950,6 +5230,7 @@
             <div class="stat tabular-nums" id="devSystemStats" style="margin-bottom:10px"></div>
             <div class="tabs-inner subtab-bar">
               <button type="button" data-subtab="sdev-cloud" onclick="showSectionSubTab('sec-developer','sdev-cloud')" class="active">☁️ السحابة والمزامنة</button>
+              <button type="button" data-subtab="sdev-branches-admin" onclick="showSectionSubTab('sec-developer','sdev-branches-admin')">🔐 إعدادات المطور والفروع والأجهزة</button>
               <button type="button" data-subtab="sdev-audit" onclick="showSectionSubTab('sec-developer','sdev-audit')">🩺 فحص سلامة البيانات</button>
               <button type="button" data-subtab="sdev-json" onclick="showSectionSubTab('sec-developer','sdev-json')">📄 بنية البيانات JSON</button>
             </div>
@@ -3973,6 +5254,14 @@
                 <button class="small gray" type="button" onclick="clearErrorLogUI()">🧹 مسح سجل الأخطاء</button>
               </div>
               <div id="devErrorLogPanel" style="margin-top:8px"></div>
+            </div>
+          </div>
+
+          <div class="section-subpanel" data-subtab="sdev-branches-admin" data-active="false">
+            <div class="card dark-border">
+              <h3>🔐 إعدادات المطور الحصرية: تعديل حسابات الفروع وإلغاء تفعيل الأجهزة</h3>
+              <p class="muted-text">متاحة فقط للمطور (أسامة الصماد) — لتعديل Username وPassword لأي فرع، تعديل اسم عرض الفرع، وإلغاء تفعيل أي جهاز مسجل.</p>
+              <div id="devBranchDeviceAdminPanel"></div>
             </div>
           </div>
 
@@ -4065,16 +5354,51 @@
           <div class="section-subpanel" data-subtab="sexp-theme" data-active="false">
           <div class="card purple">
             <h2>🎨 تخصيص المظهر والتصميم (Design & Theme Engine)</h2>
-            <p class="muted-text">تحكم ذكي في ألوان النظام، الوضع النهاري/الليلي، كثافة العرض، حجم الخط، وشكل البطاقات مع تطبيق فوري وحفظ تلقائي.</p>
+            <p class="muted-text">اختر الثيم المفضل أو خصص الألوان، تخطيط العرض، الخط العربي، حجم الخط، وشكل وحجم الأيقونات مع معاينة فورية وحفظ تلقائي وسحابي.</p>
+
+            <label>⚡ ثيمات سريعة بضغطة واحدة</label>
+            <div class="theme-preset-grid">
+              <button type="button" class="theme-preset-card" data-preset="warm-cream-gold" onclick="selectThemePreset('warm-cream-gold')">
+                <span>☀️ الثيم الفاتح الهادئ (كريمي وذهبي)</span>
+                <span class="theme-preset-dots"><span class="theme-preset-dot" style="background:#f9f5eb"></span><span class="theme-preset-dot" style="background:#b45309"></span></span>
+              </button>
+              <button type="button" class="theme-preset-card" data-preset="dark-navy-slate" onclick="selectThemePreset('dark-navy-slate')">
+                <span>🌙 الثيم الداكن الكحلي (أزرق سماوي)</span>
+                <span class="theme-preset-dots"><span class="theme-preset-dot" style="background:#0b1324"></span><span class="theme-preset-dot" style="background:#0284c7"></span></span>
+              </button>
+              <button type="button" class="theme-preset-card" data-preset="kadroon-royal" onclick="selectThemePreset('kadroon-royal')">
+                <span>🏛️ الأزرق القيادي المتكامل (الافتراضي)</span>
+                <span class="theme-preset-dots"><span class="theme-preset-dot" style="background:#f1f5f9"></span><span class="theme-preset-dot" style="background:#1e3a8a"></span></span>
+              </button>
+              <button type="button" class="theme-preset-card" data-preset="clinical-teal" onclick="selectThemePreset('clinical-teal')">
+                <span>🌿 التيل المؤسسي الهادئ</span>
+                <span class="theme-preset-dots"><span class="theme-preset-dot" style="background:#f8fafc"></span><span class="theme-preset-dot" style="background:#0f766e"></span></span>
+              </button>
+              <button type="button" class="theme-preset-card" data-preset="emerald-gov" onclick="selectThemePreset('emerald-gov')">
+                <span>💚 الأخضر الحكومي الرسمي</span>
+                <span class="theme-preset-dots"><span class="theme-preset-dot" style="background:#f1f5f9"></span><span class="theme-preset-dot" style="background:#15803d"></span></span>
+              </button>
+              <button type="button" class="theme-preset-card" data-preset="slate-dark" onclick="selectThemePreset('slate-dark')">
+                <span>🕶️ الداكن الكلاسيكي المريح</span>
+                <span class="theme-preset-dots"><span class="theme-preset-dot" style="background:#111827"></span><span class="theme-preset-dot" style="background:#3b82f6"></span></span>
+              </button>
+            </div>
+
             <div class="grid">
               <div>
-                <label for="themePresetSelect">القالب الجاهز (Preset)</label>
+                <label for="themePresetSelect">القالب الكامل (Preset)</label>
                 <select id="themePresetSelect" onchange="selectThemePreset(this.value)">
+                  <option value="warm-cream-gold">☀️ الثيم الفاتح الهادئ (كريمي وذهبي دافئ)</option>
+                  <option value="dark-navy-slate">🌙 الثيم الداكن الكحلي (كحلي وأزرق سماوي هادئ)</option>
                   <option value="kadroon-royal">الأزرق القيادي المتكامل (الافتراضي)</option>
                   <option value="royal-navy">الأزرق القيادي الداكن</option>
                   <option value="clinical-teal">التيل المؤسسي</option>
                   <option value="warm-sand">الدافئ الهادئ (مريح للعين)</option>
                   <option value="emerald-gov">الأخضر الحكومي الرسمي</option>
+                  <option value="emerald-official">الزمردي الرسمي (قادرون باختلاف)</option>
+                  <option value="royal-cobalt">الأزرق المؤسسي الهادئ</option>
+                  <option value="indigo-amber">النيلي والعنبر المتوازن</option>
+                  <option value="slate-minimal">الرمادي الإداري الصافي</option>
                   <option value="slate-dark">الوضع الداكن المريح للعين</option>
                 </select>
               </div>
@@ -4086,6 +5410,7 @@
                 </select>
               </div>
             </div>
+
             <div class="grid">
               <div>
                 <label for="themePrimaryColor">اللون الرئيسي للنظام</label>
@@ -4096,13 +5421,45 @@
                 <input id="themeAccentColor" type="color" value="#2563eb" oninput="previewThemeFromUI()" />
               </div>
             </div>
+
             <div class="grid">
               <div>
                 <label for="themeDensitySelect">كثافة العرض والمسافات</label>
                 <select id="themeDensitySelect" onchange="previewThemeFromUI()">
                   <option value="comfortable">مريح (قياسي)</option>
+                  <option value="balanced">متوازن</option>
                   <option value="compact">مكثف (عرض أكبر للجداول)</option>
                   <option value="spacious">واسع (مناسب للشاشات الكبيرة)</option>
+                </select>
+              </div>
+              <div>
+                <label for="themeContentWidthSelect">عرض مساحة العمل</label>
+                <select id="themeContentWidthSelect" onchange="previewThemeFromUI()">
+                  <option value="1100px">قياسي مركز (1100px)</option>
+                  <option value="1280px">عريض مرن (1280px)</option>
+                  <option value="100%">امتداد كامل للشاشة (100%)</option>
+                </select>
+              </div>
+              <div>
+                <label for="themePanelStyleSelect">نمط البطاقات واللوحات</label>
+                <select id="themePanelStyleSelect" onchange="previewThemeFromUI()">
+                  <option value="elevated">بارز بظل ناعم (Elevated)</option>
+                  <option value="flat">مسطح نظيف (Flat)</option>
+                  <option value="glass">شفاف عصري (Glass)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid">
+              <div>
+                <label for="themeFontFamilySelect">نوع الخط العربي</label>
+                <select id="themeFontFamilySelect" onchange="previewThemeFromUI()">
+                  <option value="Cairo">خط القاهرة (Cairo - الافتراضي)</option>
+                  <option value="Tajawal">خط تجول العصري (Tajawal)</option>
+                  <option value="IBM Plex Sans Arabic">خط IBM العربي الهندسي (IBM Plex)</option>
+                  <option value="Almarai">خط المراعي المريح (Almarai)</option>
+                  <option value="Noto Kufi Arabic">خط نوتو كوفي الرسمي (Noto Kufi)</option>
+                  <option value="system">خط النظام الافتراضي (يعمل بدون إنترنت)</option>
                 </select>
               </div>
               <div>
@@ -4111,17 +5468,38 @@
                   <option value="14.5px">متوسط مدمج (14.5px)</option>
                   <option value="16px" selected>مريح وواضح (16px - الافتراضي)</option>
                   <option value="17.5px">كبير للقراءة الواسعة (17.5px)</option>
+                  <option value="19px">كبير جداً (19px)</option>
                 </select>
               </div>
               <div>
                 <label for="themeRadiusSelect">زوايا البطاقات والأزرار</label>
                 <select id="themeRadiusSelect" onchange="previewThemeFromUI()">
-                  <option value="sharp">حادة (6px)</option>
-                  <option value="rounded">متناسقة (12px)</option>
-                  <option value="soft">ناعمة (18px)</option>
+                  <option value="sharp">حادة (8px)</option>
+                  <option value="rounded">متناسقة (14px)</option>
+                  <option value="soft">ناعمة (20px)</option>
                 </select>
               </div>
             </div>
+
+            <div class="grid">
+              <div>
+                <label for="themeIconStyleSelect">نمط الأيقونات والتنقل</label>
+                <select id="themeIconStyleSelect" onchange="previewThemeFromUI()">
+                  <option value="standard">قياسي متوازن (Standard)</option>
+                  <option value="outline">محدد الإطار (Outline)</option>
+                  <option value="filled">مملوء بارز (Filled)</option>
+                </select>
+              </div>
+              <div>
+                <label for="themeIconSizeSelect">حجم الأيقونات</label>
+                <select id="themeIconSizeSelect" onchange="previewThemeFromUI()">
+                  <option value="sm">صغير مضغوط</option>
+                  <option value="md" selected>متوسط قياسي</option>
+                  <option value="lg">كبير واضح</option>
+                </select>
+              </div>
+            </div>
+
             <div class="row-btns">
               <button type="button" class="purple" onclick="saveThemeConfig()">💾 حفظ تهيئة التصميم</button>
               <button type="button" class="gray" onclick="resetThemeConfig()">🔄 استعادة المظهر الافتراضي</button>
@@ -4225,15 +5603,22 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite">تم</div>
 
-  <!-- نافذة عرض التفاصيل المنبثقة -->
+  <!-- نافذة عرض التفاصيل المنبثقة بوضع ملء الشاشة -->
   <div class="modal" id="modalCase" role="dialog" aria-modal="true" aria-labelledby="modalDetailTitle" onclick="if(event.target===this) closeModal('modalCase')">
     <div class="modal-box">
       <div class="modal-header">
-        <h2 id="modalDetailTitle">📁 التفاصيل الكاملة</h2>
-        <button class="small red" type="button" onclick="closeModal('modalCase')">✕ إغلاق</button>
+        <div class="modal-header-title-wrap">
+          <h2 id="modalDetailTitle">📁 التفاصيل الكاملة</h2>
+        </div>
+        <div class="modal-header-actions">
+          <button class="small teal" id="modalHeaderEditBtn" type="button" onclick="triggerModalEdit()" style="display:none">✏️ تعديل مباشر</button>
+          <button class="small green" id="modalHeaderSaveBtn" type="button" onclick="triggerModalSave()" style="display:none">💾 حفظ</button>
+          <button class="small blue" id="modalHeaderPrintBtn" type="button" onclick="printModalCase()">🖨️ طباعة</button>
+          <button class="small red modal-close-hero-btn" type="button" onclick="closeModal('modalCase')">✕ إغلاق / رجوع</button>
+        </div>
       </div>
       <div id="modalCaseContent" class="modal-body-content"></div>
-      <div class="row-btns" id="modalCaseActions" style="margin-top:12px">
+      <div class="row-btns modal-footer-actions" id="modalCaseActions">
         <button class="small" id="modalEditBtn" type="button" onclick="triggerModalEdit()">✏️ تعديل</button>
         <button class="small teal" id="modalCallBtn" type="button" onclick="triggerModalCall()">📞 اتصال</button>
         <button class="small green" type="button" onclick="whatsappModalCase()">💬 واتساب</button>
@@ -4243,78 +5628,141 @@
     </div>
   </div>
 
-  <!-- نافذة إعدادات السحابة Firebase -->
+  <!-- نافذة إعدادات السحابة Firebase بوضع ملء الشاشة -->
   <div class="modal" id="modalCloud" role="dialog" aria-modal="true" aria-labelledby="modalCloudTitle" onclick="if(event.target===this) closeModal('modalCloud')">
     <div class="modal-box">
       <div class="modal-header">
-        <h2 id="modalCloudTitle">☁️ إعدادات Firebase والمزامنة السحابية</h2>
-        <button class="small red" type="button" onclick="closeModal('modalCloud')">✕ إغلاق</button>
+        <div class="modal-header-title-wrap">
+          <h2 id="modalCloudTitle">☁️ إعدادات Firebase والمزامنة السحابية</h2>
+        </div>
+        <div class="modal-header-actions">
+          <button class="small green" type="button" onclick="saveCloudConfig()">💾 حفظ الإعدادات</button>
+          <button class="small blue" type="button" onclick="syncNowCloud(true)">☁️ مزامنة فورية</button>
+          <button class="small red modal-close-hero-btn" type="button" onclick="closeModal('modalCloud')">✕ إغلاق / رجوع</button>
+        </div>
       </div>
-      <div id="cloudReadinessBox" class="info-box" style="margin-bottom:10px"></div>
-      <label class="inline-check">
-        <input type="checkbox" id="cloudEnabled" /> تفعيل المزامنة السحابية التلقائية
-      </label>
-      <label for="fbDbUrl">Database URL (مثال: https://project-id-default-rtdb.firebaseio.com)</label>
-      <input id="fbDbUrl" placeholder="https://....firebaseio.com" />
-      <label for="fbNodePath">مسار المزامنة (Node Path)</label>
-      <input id="fbNodePath" value="qaderoon_beheira_2026" placeholder="qaderoon_beheira_2026" />
-      <label for="fbApiKey">API Key / Auth Token (اختياري)</label>
-      <input id="fbApiKey" placeholder="اختياري..." />
-      <div class="row-btns" style="margin-top:10px">
-        <button class="purple" type="button" onclick="checkFirebaseReadiness(true)">🔍 فحص جاهزية Firebase</button>
-        <button class="green" type="button" onclick="saveCloudConfig()">💾 حفظ الإعدادات</button>
-        <button class="blue" type="button" onclick="syncNowCloud(true)">☁️ مزامنة فورية الآن</button>
-        <button class="orange" type="button" onclick="pullFromCloud()">⬇️ سحب من السحابة</button>
-        <button class="dark" type="button" onclick="openCloudMaintenanceModal()">🛠️ صيانة السحابة</button>
+      <div class="modal-body-content">
+        <div id="cloudReadinessBox" class="info-box" style="margin-bottom:10px"></div>
+        <label class="inline-check">
+          <input type="checkbox" id="cloudEnabled" /> تفعيل المزامنة السحابية التلقائية
+        </label>
+        <label for="fbDbUrl">Database URL (مثال: https://project-id-default-rtdb.firebaseio.com)</label>
+        <input id="fbDbUrl" placeholder="https://....firebaseio.com" />
+        <label for="fbNodePath">مسار المزامنة (Node Path)</label>
+        <input id="fbNodePath" value="qaderoon_beheira_2026" placeholder="qaderoon_beheira_2026" />
+        <label for="fbApiKey">API Key / Auth Token (اختياري)</label>
+        <input id="fbApiKey" placeholder="اختياري..." />
+        <div class="row-btns" style="margin-top:10px">
+          <button class="purple" type="button" onclick="checkFirebaseReadiness(true)">🔍 فحص جاهزية Firebase</button>
+          <button class="green" type="button" onclick="saveCloudConfig()">💾 حفظ الإعدادات</button>
+          <button class="blue" type="button" onclick="syncNowCloud(true)">☁️ مزامنة فورية الآن</button>
+          <button class="orange" type="button" onclick="pullFromCloud()">⬇️ سحب من السحابة</button>
+          <button class="dark" type="button" onclick="openCloudMaintenanceModal()">🛠️ صيانة السحابة</button>
+        </div>
+        <p id="cloudLog" class="info-box" style="margin-top:10px">اضبط رابط قاعدة البيانات لتفعيل المزامنة السحابية التلقائية.</p>
+        <div id="cloudQuotaMonitorPanel" style="margin-top:10px"></div>
+        <div class="section-head-row" style="margin-top:10px">
+          <h4 style="margin:0">📋 سجل الأخطاء وطابور العمليات</h4>
+          <button class="small gray" type="button" onclick="clearErrorLogUI()">🧹 مسح السجل</button>
+        </div>
+        <div id="cloudErrorLogPanel" style="margin-top:6px"></div>
       </div>
-      <p id="cloudLog" class="info-box" style="margin-top:10px">اضبط رابط قاعدة البيانات لتفعيل المزامنة السحابية التلقائية.</p>
-      <div id="cloudQuotaMonitorPanel" style="margin-top:10px"></div>
-      <div class="section-head-row" style="margin-top:10px">
-        <h4 style="margin:0">📋 سجل الأخطاء وطابور العمليات</h4>
-        <button class="small gray" type="button" onclick="clearErrorLogUI()">🧹 مسح السجل</button>
-      </div>
-      <div id="cloudErrorLogPanel" style="margin-top:6px"></div>
     </div>
   </div>
 
-  <!-- نافذة صيانة السحابة وحذف البيانات غير الأساسية حسب الأولوية -->
+  <!-- نافذة صيانة السحابة وحذف البيانات غير الأساسية حسب الأولوية بوضع ملء الشاشة -->
   <div class="modal" id="modalCloudMaintenance" role="dialog" aria-modal="true" aria-labelledby="modalCloudMaintTitle" onclick="if(event.target===this) closeModal('modalCloudMaintenance')">
     <div class="modal-box">
       <div class="modal-header">
-        <h2 id="modalCloudMaintTitle">🛠️ صيانة السحابة وحماية الحصة المجانية</h2>
-        <button class="small red" type="button" onclick="closeModal('modalCloudMaintenance')">✕ إغلاق</button>
+        <div class="modal-header-title-wrap">
+          <h2 id="modalCloudMaintTitle">🛠️ صيانة السحابة وحماية الحصة المجانية</h2>
+        </div>
+        <div class="modal-header-actions">
+          <button class="small red" type="button" onclick="executeCloudMaintenance()">🧹 تنفيذ الصيانة</button>
+          <button class="small red modal-close-hero-btn" type="button" onclick="closeModal('modalCloudMaintenance')">✕ إغلاق / رجوع</button>
+        </div>
       </div>
-      <div id="maintenancePreviewSummary"></div>
-      <hr class="divider" />
-      <label for="maintAgeDays">حذف السجلات الأرشيفية والمنتهية الأقدم من:</label>
-      <select id="maintAgeDays">
-        <option value="7">7 أيام</option>
-        <option value="30" selected>30 يوماً (الموصى به)</option>
-        <option value="90">90 يوماً</option>
-        <option value="180">180 يوماً</option>
-      </select>
+      <div class="modal-body-content">
+        <div id="maintenancePreviewSummary"></div>
+        <hr class="divider" />
+        <label for="maintAgeDays">حذف السجلات الأرشيفية والمنتهية الأقدم من:</label>
+        <select id="maintAgeDays">
+          <option value="7">7 أيام</option>
+          <option value="30" selected>30 يوماً (الموصى به)</option>
+          <option value="90">90 يوماً</option>
+          <option value="180">180 يوماً</option>
+        </select>
 
-      <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
-        <label class="inline-check"><input type="checkbox" id="maintP1Logs" checked /> <b>أولوية 1:</b> مسح السجلات المؤقتة والـ Cache وسجل الأخطاء وطابور المزامنة</label>
-        <label class="inline-check"><input type="checkbox" id="maintP1Exports" checked /> <b>أولوية 1:</b> مسح سجل حركات التصدير والاستيراد القديمة</label>
-        <label class="inline-check"><input type="checkbox" id="maintP2Reports" /> <b>أولوية 2:</b> تقليص أرشيف التقارير الأقدم من المدة المحددة (مع إبقاء آخر 5 تقارير)</label>
-        <label class="inline-check"><input type="checkbox" id="maintP2Snapshots" /> <b>أولوية 2:</b> تنظيف لقطات السجل التاريخي للحالات والموظفين الأقدم من المدة</label>
-        <label class="inline-check"><input type="checkbox" id="maintP3OldEnded" /> <b>أولوية 3:</b> حذف المواعيد المنتهية/الملغاة والنسخ المولدة القديمة فقط (المواعيد النشطة محمية)</label>
-      </div>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+          <label class="inline-check"><input type="checkbox" id="maintP1Logs" checked /> <b>أولوية 1:</b> مسح السجلات المؤقتة والـ Cache وسجل الأخطاء وطابور المزامنة</label>
+          <label class="inline-check"><input type="checkbox" id="maintP1Exports" checked /> <b>أولوية 1:</b> مسح سجل حركات التصدير والاستيراد القديمة</label>
+          <label class="inline-check"><input type="checkbox" id="maintP2Reports" /> <b>أولوية 2:</b> تقليص أرشيف التقارير الأقدم من المدة المحددة (مع إبقاء آخر 5 تقارير)</label>
+          <label class="inline-check"><input type="checkbox" id="maintP2Snapshots" /> <b>أولوية 2:</b> تنظيف لقطات السجل التاريخي للحالات والموظفين الأقدم من المدة</label>
+          <label class="inline-check"><input type="checkbox" id="maintP3OldEnded" /> <b>أولوية 3:</b> حذف المواعيد المنتهية/الملغاة والنسخ المولدة القديمة فقط (المواعيد النشطة محمية)</label>
+        </div>
 
-      <div class="warning-box" style="margin-top:10px">
-        <label class="inline-check" style="margin:0">
-          <input type="checkbox" id="maintConfirmAck" />
-          <span>أؤكد مراجعة عناصر الصيانة غير الأساسية وأتحقق أن ملفات الحالات والموظفين والمواعيد النشطة والإعدادات محمية بالكامل ولن تتأثر.</span>
-        </label>
-      </div>
+        <div class="warning-box" style="margin-top:10px">
+          <label class="inline-check" style="margin:0">
+            <input type="checkbox" id="maintConfirmAck" />
+            <span>أؤكد مراجعة عناصر الصيانة غير الأساسية وأتحقق أن ملفات الحالات والموظفين والمواعيد النشطة والإعدادات محمية بالكامل ولن تتأثر.</span>
+          </label>
+        </div>
 
-      <div class="row-btns" style="margin-top:12px">
-        <button class="red" type="button" onclick="executeCloudMaintenance()">🧹 تنفيذ صيانة السحابة بأمان</button>
-        <button class="gray" type="button" onclick="closeModal('modalCloudMaintenance')">إلغاء</button>
+        <div class="row-btns" style="margin-top:12px">
+          <button class="red" type="button" onclick="executeCloudMaintenance()">🧹 تنفيذ صيانة السحابة بأمان</button>
+          <button class="gray" type="button" onclick="closeModal('modalCloudMaintenance')">إلغاء</button>
+        </div>
       </div>
     </div>
   </div>
+
+  <!-- نافذة استعادة وتفعيل الفروع أو دخول المطور من أي جهاز آخر بوضع ملء الشاشة -->
+  <div class="modal" id="modalDeviceRecovery" role="dialog" aria-modal="true" aria-labelledby="modalDeviceRecoveryTitle" onclick="if(event.target===this) closeModal('modalDeviceRecovery')">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-header-title-wrap">
+          <h2 id="modalDeviceRecoveryTitle">🔐 استعادة تفعيل فرع أو دخول المطور</h2>
+        </div>
+        <div class="modal-header-actions">
+          <button class="small red modal-close-hero-btn" type="button" onclick="closeModal('modalDeviceRecovery')">✕ إغلاق / رجوع</button>
+        </div>
+      </div>
+      <div class="modal-body-content">
+        <div class="tabs-inner" style="margin-bottom:10px">
+          <button type="button" id="recTabBranchBtn" class="active" onclick="openDeviceRecoveryModal('branch')">🏢 استعادة / تفعيل فرع</button>
+          <button type="button" id="recTabDevBtn" onclick="openDeviceRecoveryModal('developer')">🛠️ دخول المطور (أسامة الصماد)</button>
+        </div>
+
+        <div id="recPaneBranch">
+          <p class="muted-text">في حال فورمات الجهاز أو استبداله، أدخل <b>Username</b> و<b>Password</b> الخاصة بفرعك (أو الإدارة المركزية) لتفعيل هذا الجهاز وفتح الحالات فوراً.</p>
+          <label for="recBranchUsername">اسم المستخدم للفرع (Username) *</label>
+          <input id="recBranchUsername" dir="ltr" placeholder="مثال: abaadia_user" autocomplete="username" />
+          <label for="recBranchPassword">كلمة المرور للفرع (Password) *</label>
+          <input id="recBranchPassword" dir="ltr" type="password" placeholder="أدخل كلمة مرور الفرع..." autocomplete="current-password" />
+          <div class="row-btns" style="margin-top:10px">
+            <button type="button" class="green" onclick="recoverBranchDeviceWithCredentials()">🚀 تفعيل الفرع وفتحه الآن</button>
+            <button type="button" class="blue" onclick="signInFirestoreGoogleUI()">☁️ ربط Google للمزامنة</button>
+          </div>
+        </div>
+
+        <div id="recPaneDev" style="display:none">
+          <p class="muted-text">دخول المطور <b>أسامة الصماد</b> من أي جهاز آخر بصلاحيات كاملة على جميع الفروع والإعدادات.</p>
+          <label for="recDevNameInput">اسم المطور المعتمد *</label>
+          <input id="recDevNameInput" value="أسامة الصماد" placeholder="أسامة الصماد" autocomplete="off" />
+          <label for="recDevPassInput">كلمة سر المطور *</label>
+          <input id="recDevPassInput" dir="ltr" type="password" placeholder="أدخل كلمة سر المطور..." autocomplete="current-password" />
+          <div class="row-btns" style="margin-top:10px">
+            <button type="button" class="purple" onclick="loginDeveloperFromModal()">🛠️ دخول نسخة المطور الكاملة</button>
+          </div>
+        </div>
+
+        <p id="deviceRecoveryError" class="error-text" style="margin-top:8px"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- حاوية النوافذ المنبثقة المتداخلة بطبقات أعلى (Layered Sub-Modals) -->
+  <div id="nestedModalStackRoot"></div>
 
   <script type="module" src="/src/main.tsx"></script>
 </body>

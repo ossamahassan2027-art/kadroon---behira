@@ -1377,6 +1377,7 @@ function renderRuleCardHtml(r) {
       ${r.notes ? ` · 📝 ${esc(r.notes)}` : ''}
     </div>
     <div class="row-btns" style="margin-top:6px">
+      <button type="button" class="small teal" data-open-fullscreen onclick="openNestedCaseAppointmentModal('${esc(r.caseCode)}','${esc(r.id)}')">🪟 عرض / تعديل بملء الشاشة</button>
       <button type="button" class="small" onclick="editCaseScheduleRule('${esc(r.id)}')">✏️ تعديل</button>
       <button type="button" class="small ${active ? 'orange' : 'green'}" onclick="toggleCaseScheduleRuleStatus('${esc(r.id)}')">${active ? '⏸️ إيقاف مؤقت' : '▶️ تفعيل واستئناف'}</button>
       <button type="button" class="small red" onclick="confirmSafeDeleteRule(this,'${esc(r.id)}')">🗑️ حذف</button>
@@ -1990,6 +1991,164 @@ export function updateCaseScheduleRuleInline(ruleId, patch = {}) {
   return { ok: true, rule: updatedRule };
 }
 
+/**
+ * حفظ أو تعديل موعد حالة من داخل النافذة الفرعية بملء الشاشة بنفس التحقق الصارم والمزامنة الفورية
+ */
+export function saveNestedCaseAppointmentRule(payload = {}) {
+  const caseCode = String(payload.caseCode || '').trim();
+  const ruleId = String(payload.ruleId || '').trim();
+  const caseObj = (state.cases || []).find((c) => c.code === caseCode) || null;
+  if (!caseObj) return { ok: false, error: 'الحالة غير موجودة في السجلات.' };
+
+  const specialty = String(payload.specialty || '').trim();
+  if (!specialty) return { ok: false, error: 'اختر الخدمة / التخصص المطلوب.' };
+
+  const staffId = String(payload.staffId || '').trim();
+  const st =
+    (staffId ? (state.staff || []).find((s) => s.id === staffId) : null) ||
+    (payload.staffName
+      ? (state.staff || []).find((s) => normalizeArabicComparable(s.name) === normalizeArabicComparable(payload.staffName))
+      : null);
+  if (!st) return { ok: false, error: 'اختر الأخصائي المسؤول عن هذه الجلسة.' };
+
+  const modeRaw = String(payload.mode || 'recurring');
+  const mode = modeRaw === 'custom_range' ? 'custom' : modeRaw;
+  const customSpan =
+    modeRaw === 'custom_range'
+      ? 'date_range'
+      : mode === 'custom'
+        ? payload.customSpan || 'single_date'
+        : '';
+  const evalKind = mode === 'eval_followup' ? payload.evalKind || 'تقييم أولي' : '';
+
+  const startTime = String(payload.startTime || '09:00').trim();
+  const endTime = String(payload.endTime || '09:45').trim();
+  const startMins = parseTimeToMins(startTime);
+  const endMins = parseTimeToMins(endTime);
+  if (startMins === null || endMins === null || endMins <= startMins) {
+    return { ok: false, error: 'يجب تحديد وقت بداية ونهاية صحيحين (وقت النهاية بعد البداية).' };
+  }
+
+  const today = getTodayISO();
+  const singleDate = String(payload.singleDate || today).trim();
+  const startDate = String(payload.startDate || today).trim();
+  const endDate = String(payload.endDate || '').trim();
+  const status = String(payload.status || 'نشط 🔄').trim();
+  const notes = String(payload.notes || '').trim();
+
+  const isSingle = isRuleSingleDateMode({ mode, customSpan });
+  const isRange = isRuleDateRangeMode({ mode, customSpan });
+  const daysOfWeek = isSingle
+    ? [getArabicWeekdayFromISO(singleDate)].filter(Boolean)
+    : WORK_DAYS_LIST.filter((d) => Array.isArray(payload.daysOfWeek) && payload.daysOfWeek.includes(d));
+
+  if (isSingle && !singleDate) {
+    return { ok: false, error: 'اختر تاريخ الموعد المحدد.' };
+  }
+  if (!isSingle && !daysOfWeek.length) {
+    return { ok: false, error: 'اختر يوماً واحداً على الأقل من أيام الأسبوع.' };
+  }
+  if (isRange && (!endDate || endDate < startDate)) {
+    return { ok: false, error: 'في الفترة المحددة يجب أن يكون تاريخ الانتهاء بعد أو يساوي تاريخ البداية.' };
+  }
+
+  const branch = normalizeBranchName(caseObj.branch || st.branch || 'الابعاديه');
+  const check = checkCaseScheduleConflict({
+    ignoreRuleId: ruleId || null,
+    caseCode: caseObj.code,
+    branch,
+    specialty,
+    staffId: st.id,
+    staffName: st.name,
+    mode,
+    customSpan,
+    evalKind,
+    daysOfWeek,
+    singleDate,
+    startDate,
+    endDate,
+    startTime,
+    endTime,
+  });
+
+  if (isRuleActive({ status }) && check.conflicts.length > 0) {
+    return {
+      ok: false,
+      error: check.conflicts[0].message,
+      conflicts: check.conflicts,
+      warnings: check.warnings,
+    };
+  }
+
+  state.caseSchedules = Array.isArray(state.caseSchedules) ? state.caseSchedules : [];
+  const existingIdx = ruleId ? state.caseSchedules.findIndex((r) => r.id === ruleId) : -1;
+  const oldRule = existingIdx >= 0 ? state.caseSchedules[existingIdx] : null;
+
+  const rule = {
+    id: oldRule?.id || `CSR-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    caseCode: caseObj.code,
+    caseName: caseObj.name,
+    branch,
+    specialty,
+    staffId: st.id,
+    staffName: st.name,
+    mode,
+    customSpan: mode === 'custom' ? customSpan : '',
+    evalKind: mode === 'eval_followup' ? evalKind : '',
+    daysOfWeek,
+    singleDate: isSingle ? singleDate : '',
+    startDate: isSingle ? singleDate : startDate,
+    endDate: isRange ? endDate : '',
+    startTime,
+    endTime,
+    duration: endMins - startMins,
+    excludedDates: Array.isArray(oldRule?.excludedDates) ? [...oldRule.excludedDates] : [],
+    status,
+    notes,
+    createdAtISO: oldRule?.createdAtISO || today,
+    updatedAtMs: Date.now(),
+  };
+
+  if (existingIdx >= 0) {
+    state.caseSchedules[existingIdx] = rule;
+  } else {
+    state.caseSchedules.unshift(rule);
+  }
+
+  if (!caseObj.assignments) caseObj.assignments = [];
+  const existingAssign = caseObj.assignments.find((a) => a.specialty === specialty);
+  if (!existingAssign) {
+    caseObj.assignments.push({ specialty, staffId: st.id, staffName: st.name });
+  } else {
+    existingAssign.staffId = st.id;
+    existingAssign.staffName = st.name;
+  }
+  const existingServices = String(caseObj.services || '')
+    .split(/\s*-\s*|[،,+|]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (!existingServices.includes(specialty)) {
+    caseObj.services = [...existingServices, specialty].join(' - ');
+  }
+  caseObj.updatedAtMs = Date.now();
+
+  deduplicateSchedulesAndRules();
+  const syncRes = syncRuleToMasterSchedules(rule);
+  const saveRes = saveAll(true, ['caseSchedules', 'schedules', 'cases', 'tombstones'], { force: true });
+  refreshAllViews();
+  if (typeof window.refreshOpenCasePreview === 'function') {
+    window.refreshOpenCasePreview(caseObj.code);
+  }
+  if (saveRes && saveRes.storageOk === false) {
+    showToast('⚠️ تم التحديث في الذاكرة المؤقتة لكن مساحة التخزين المحلي ممتلئة — يرجى التصدير JSON');
+    return { ok: true, rule, syncRes, storageOk: false };
+  }
+  notifySaved(
+    `${existingIdx >= 0 ? 'تعديل خطة مواعيد' : 'مواعيد'} (${caseObj.name} · ${specialty}) ومزامنة ${syncRes.added + syncRes.updated} جلسة`
+  );
+  return { ok: true, rule, syncRes, warnings: check.warnings };
+}
+
 export function armOrConfirmDelete(btn, onConfirm, armedLabel = '⚠️ تأكيد الحذف؟') {
   if (!btn || typeof btn.getAttribute !== 'function') {
     onConfirm();
@@ -2134,6 +2293,7 @@ export function registerCaseAppointmentsGlobals() {
     applySmartSlotChoice,
     clearCaseScheduleForm,
     saveCaseScheduleRule,
+    saveNestedCaseAppointmentRule,
     editCaseScheduleRule,
     updateCaseScheduleRuleInline,
     toggleCaseScheduleRuleStatus,

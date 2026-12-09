@@ -15,6 +15,7 @@ import {
   renderPaginationControlsHtml,
 } from '../core/pagination.js';
 import {
+  closeModal,
   configureModalActions,
   dedupByKey,
   esc,
@@ -23,6 +24,7 @@ import {
   getSpecialtiesList,
   notifySaved,
   openDirectWhatsApp,
+  openNestedFullscreenModal,
   printHtmlContent,
   recordCaseHistory,
   refreshAllViews,
@@ -37,6 +39,7 @@ import {
   dedupDatedSchedules,
   isRuleActive,
   isValidActiveParentRule,
+  saveNestedCaseAppointmentRule,
   updateCaseScheduleRuleInline,
 } from '../core/smart-case-scheduler.js';
 
@@ -329,12 +332,51 @@ export function openSpecialtyModal(specialtyName) {
   );
   state.currentModalCase = null;
   const html = `
-    <b>التخصص:</b> ${esc(sp)}<br>
-    <b>الحالات الموزعة / المستفيدة:</b> ${visibleCases.length} | <b>الجلسات المسجلة:</b> ${visibleSchedules.length}<hr>
-    <b>الحالات:</b><br>
-    ${visibleCases.length ? visibleCases.map((c) => `<div>• <button type="button" class="link-chip" onclick="viewCase('${esc(c.code)}')">${esc(c.code)} - ${esc(c.name)}</button> (${esc(c.branch)} · ${esc(c.status)})</div>`).join('') : '<p class="muted-text">لا توجد حالات مسجلة في هذا التخصص.</p>'}
-    <hr><b>الجلسات والمواعيد:</b><br>
-    ${visibleSchedules.length ? visibleSchedules.map((s) => `<div>• <button type="button" class="link-chip" onclick="viewScheduleModal('${esc(s.id)}')">${esc(s.date)} ${esc(s.time || '')}</button> — ${esc(s.caseName || s.title || 'عام')} (${esc(s.status)})</div>`).join('') : '<p class="muted-text">لا توجد جلسات مسجلة لهذا التخصص.</p>'}
+    <div class="fs-modal-tabs-stack" data-active-pv-tab="cases">
+      <div class="preview-section-card accent-purple" style="padding:10px 12px">
+        <div class="preview-kv-grid">
+          <div class="preview-kv-item"><b>التخصص / الخدمة</b>${esc(sp)}</div>
+          <div class="preview-kv-item"><b>الحالات الموزعة</b>${visibleCases.length} حالة</div>
+          <div class="preview-kv-item"><b>الجلسات المسجلة</b>${visibleSchedules.length} جلسة</div>
+        </div>
+        <div class="tabs-inner pv-tabs-bar" style="margin:10px 0 0">
+          <button type="button" class="pv-tab-btn active" data-pv-tab="cases" onclick="switchFullscreenModalTab(this,'cases')">📁 الحالات (${visibleCases.length})</button>
+          <button type="button" class="pv-tab-btn" data-pv-tab="schedules" onclick="switchFullscreenModalTab(this,'schedules')">🗓️ الجلسات والمواعيد (${visibleSchedules.length})</button>
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="cases" style="display:block">
+        <div class="preview-section-card accent-teal">
+          <div class="preview-section-head"><h4>📁 الحالات المستفيدة من تخصص (${esc(sp)})</h4></div>
+          ${
+            visibleCases.length
+              ? visibleCases
+                  .map(
+                    (c) =>
+                      `<div class="case-card"><button type="button" class="link-name-btn" onclick="viewCase('${esc(c.code)}')">${esc(c.code)} — ${esc(c.name)}</button> <span class="badge badge-green">${esc(c.status)}</span><div class="meta">🏢 ${esc(c.branch)} · 🩺 ${esc(c.diag || '—')}</div></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا توجد حالات مسجلة في هذا التخصص.</p>'
+          }
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="schedules" style="display:none">
+        <div class="preview-section-card accent-blue">
+          <div class="preview-section-head"><h4>🗓️ الجلسات والمواعيد (${visibleSchedules.length})</h4></div>
+          ${
+            visibleSchedules.length
+              ? visibleSchedules
+                  .map(
+                    (s) =>
+                      `<div class="case-card"><button type="button" class="link-name-btn" onclick="viewScheduleModal('${esc(s.id)}')">📅 ${esc(s.date)} ${esc(s.time || '')}</button> <span class="badge badge-teal">${esc(s.status)}</span><div class="meta">📁 ${esc(s.caseName || s.title || 'عام')} · 👤 ${esc(s.staffName || 'غير محدد')}</div></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا توجد جلسات مسجلة لهذا التخصص.</p>'
+          }
+        </div>
+      </div>
+    </div>
   `;
   configureModalActions({
     title: `🎯 تفاصيل التخصص: ${sp}`,
@@ -714,16 +756,33 @@ export function updateDashboardCounters() {
   const vEvents = dedupByKey(filterByBranchAccess(state.events), (e) => e.id);
   const vGifts = getRestrictedBranch() ? state.gifts.filter((g) => vCodes.has(g.caseCode)) : state.gifts;
 
+  const activeCount = vCases.filter((c) => c.status === 'نشطة').length;
+  const waitCount = vCases.filter((c) => c.status === 'انتظار').length;
+  const cutCount = vCases.filter((c) => c.status === 'منقطع').length;
+  const doneCount = vCases.filter((c) => c.status === 'انهى برامجه').length;
+
   setText('stTotal', vCases.length);
-  setText('stActive', vCases.filter((c) => c.status === 'نشطة').length);
-  setText('stWait', vCases.filter((c) => c.status === 'انتظار').length);
-  setText('stCut', vCases.filter((c) => c.status === 'منقطع').length);
-  setText('stDone', vCases.filter((c) => c.status === 'انهى برامجه').length);
+  setText('stActive', activeCount);
+  setText('stWait', waitCount);
+  setText('stCut', cutCount);
+  setText('stDone', doneCount);
   setText('stSchedules', vSchedules.length);
   setText('stStaff', vStaff.length);
   setText('stEvents', vEvents.length);
   setText('stGift', vGifts.filter((g) => (g.giftReceived || '').includes('استلم')).length);
   setText('stMeal', vGifts.filter((g) => (g.mealReceived || '').includes('استلم')).length);
+
+  setText('topbarCntActive', activeCount);
+  setText('topbarCntWait', waitCount);
+  setText('topbarCntCut', cutCount);
+  setText('topbarCntSch', vSchedules.length);
+  setText('heroBadgeCasesCount', vCases.length);
+  setText('heroBadgeStaffCount', vStaff.length);
+  setText('heroBadgeSchCount', vSchedules.length);
+
+  if (typeof window !== 'undefined' && typeof window.renderDashboardCompactOverview === 'function') {
+    window.renderDashboardCompactOverview();
+  }
 }
 
 // ===== نافذة منبثقة فورية لكل رقم إحصائي أو بيان في النظام =====
@@ -1229,6 +1288,7 @@ export function buildCaseHtml(c, activeTab = 'basic') {
             <div class="meta">👥 الأخصائي: <b>${esc(r.staffName || 'غير محدد')}</b> · النوع: ${r.mode === 'eval_followup' ? esc(r.evalKind || 'تقييم') : r.mode === 'recurring' ? 'دائم أسبوعياً 🔄' : 'مخصص 📌'}${r.notes ? ` · 📝 ${esc(r.notes)}` : ''}</div>
             <div class="row-btns" style="margin-top:6px">
               <button type="button" class="small" onclick="togglePreviewPanel(this,'.pv-rule-edit-panel')">✏️ تعديل مباشر</button>
+              <button type="button" class="small blue" data-open-fullscreen onclick="openNestedCaseAppointmentModal('${esc(c.code)}','${esc(r.id)}')">🪟 تعديل بنافذة كاملة</button>
               <button type="button" class="small ${active ? 'orange' : 'green'}" onclick="toggleCaseScheduleRuleStatus('${esc(r.id)}')">${active ? '⏸️ إيقاف مؤقت' : '▶️ تفعيل'}</button>
               <button type="button" class="small red" onclick="confirmSafeDeleteRule(this,'${esc(r.id)}')">🗑️ حذف</button>
             </div>
@@ -1352,7 +1412,10 @@ export function buildCaseHtml(c, activeTab = 'basic') {
       <div class="preview-section-card accent-purple">
         <div class="preview-section-head">
           <h4>🎯 الخدمات والتخصصات والأخصائيون</h4>
-          <button type="button" class="small" onclick="closeModal('modalCase');editCase('${esc(c.code)}')">✏️ تعديل التوزيع</button>
+          <div class="row-btns compact-row">
+            <button type="button" class="small teal" onclick="openNestedCaseServiceModal('${esc(c.code)}')">✏️ تعديل التوزيع هنا</button>
+            <button type="button" class="small gray" onclick="closeModal('modalCase');editCase('${esc(c.code)}')">📝 النموذج الكامل</button>
+          </div>
         </div>
         <div class="meta" style="margin-bottom:6px"><b>الخدمات المسجلة:</b> ${esc(c.services || '—')}</div>
         <div>${assignHtml}</div>
@@ -1363,7 +1426,10 @@ export function buildCaseHtml(c, activeTab = 'basic') {
       <div class="preview-section-card accent-blue">
         <div class="preview-section-head">
           <h4>🗓️ مواعيد الحالة المعتمدة (${rules.length})</h4>
-          <button type="button" class="small teal" onclick="closeModal('modalCase');openCaseAppointmentsTab('${esc(c.code)}')">➕ إضافة / جدولة موعد</button>
+          <div class="row-btns compact-row">
+            <button type="button" class="small teal" onclick="openNestedCaseAppointmentModal('${esc(c.code)}','')">➕ إضافة موعد هنا</button>
+            <button type="button" class="small gray" onclick="closeModal('modalCase');openCaseAppointmentsTab('${esc(c.code)}')">🗓️ صفحة الجدولة</button>
+          </div>
         </div>
         ${rulesSectionHtml}
         ${schsSectionHtml}
@@ -1712,6 +1778,311 @@ export function buildCaseWhatsappText(c) {
   );
 }
 
+export function openNestedCaseServiceModal(caseCode) {
+  const c = (state.cases || []).find((x) => x.code === caseCode);
+  if (!c) return;
+  const specialties = getSpecialtiesList();
+  const visibleStaff = dedupByKey(filterByBranchAccess(state.staff), (s) => s.id);
+  const currentServices = new Set(
+    String(c.services || '')
+      .split(/\s*-\s*|[،,+|]+/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+  );
+  const assignMap = new Map((c.assignments || []).map((a) => [a.specialty, a]));
+  const layerId = `nestedServiceModal_${Date.now()}`;
+
+  const rowsHtml = specialties
+    .map((sp) => {
+      const assign = assignMap.get(sp);
+      const isChecked = currentServices.has(sp) || Boolean(assign);
+      const selectedStaffId = assign?.staffId || '';
+      return `<div class="case-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;font-weight:700">
+          <input type="checkbox" class="nested-sp-chk" value="${esc(sp)}" ${isChecked ? 'checked' : ''} />
+          <span>🎯 ${esc(sp)}</span>
+        </label>
+        <div style="min-width:220px;flex:1;max-width:340px">
+          <select class="nested-sp-staff" data-sp="${esc(sp)}">
+            <option value="">— اختر الأخصائي المسؤول —</option>
+            ${visibleStaff
+              .map(
+                (st) =>
+                  `<option value="${esc(st.id)}" ${selectedStaffId === st.id ? 'selected' : ''}>${esc(st.name)} (${esc(st.role)} · ${esc(st.branch)})</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  const html = `
+    <div id="${esc(layerId)}_body" class="fs-modal-tabs-stack">
+      <div class="preview-section-card accent-purple">
+        <div class="preview-section-head">
+          <h4>🎯 تعديل توزيع الخدمات والأخصائيين — ${esc(c.name)} (${esc(c.code)})</h4>
+        </div>
+        <div class="grid" style="margin-bottom:10px">
+          <div>
+            <label>مسار الحالة الحالي</label>
+            <select id="${esc(layerId)}_pathway">
+              ${CASE_PATHWAY_STAGES.map((p) => `<option value="${esc(p)}" ${(c.pathwayStage || CASE_PATHWAY_STAGES[0]) === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label>الفرع</label>
+            <input value="${esc(c.branch || '')}" disabled />
+          </div>
+        </div>
+        ${rowsHtml}
+        <div class="row-btns" style="margin-top:12px">
+          <button type="button" class="small green" onclick="submitNestedCaseServices('${esc(layerId)}','${esc(c.code)}')">💾 حفظ التوزيع والأخصائيين</button>
+          <button type="button" class="small gray" onclick="closeModal('${esc(layerId)}')">✕ إلغاء</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  openNestedFullscreenModal({
+    id: layerId,
+    title: `🎯 تعديل خدمات وأخصائيي: ${c.name}`,
+    html,
+    showWa: false,
+    onSave: () => submitNestedCaseServices(layerId, c.code),
+    saveLabel: '💾 حفظ التوزيع',
+  });
+}
+
+export function submitNestedCaseServices(layerId, caseCode) {
+  const wrap = document.getElementById(`${layerId}_body`);
+  const idx = (state.cases || []).findIndex((c) => c.code === caseCode);
+  if (!wrap || idx < 0) return;
+
+  const assignments = [];
+  const servicesList = [];
+  wrap.querySelectorAll('.nested-sp-chk').forEach((chk) => {
+    const sp = chk.value;
+    const sel = [...wrap.querySelectorAll('.nested-sp-staff')].find((s) => s.getAttribute('data-sp') === sp);
+    const staffId = sel?.value || '';
+    if (chk.checked || staffId) {
+      servicesList.push(sp);
+      const st = staffId ? state.staff.find((x) => x.id === staffId) : null;
+      assignments.push({
+        specialty: sp,
+        staffId: st?.id || '',
+        staffName: st?.name || '',
+      });
+    }
+  });
+
+  const c = state.cases[idx];
+  const pathwayVal = document.getElementById(`${layerId}_pathway`)?.value || c.pathwayStage || CASE_PATHWAY_STAGES[0];
+  const updated = {
+    ...c,
+    pathwayStage: pathwayVal,
+    services: [...new Set(servicesList)].join(' - '),
+    assignments: dedupByKey(assignments, (a) => a.specialty),
+    updatedAt: new Date().toLocaleDateString('ar-EG'),
+    updatedAtISO: getTodayISO(),
+    updatedAtMs: Date.now(),
+  };
+  state.cases[idx] = updated;
+  recordCaseHistory('تعديل التوزيع والتخصصات من النافذة الفرعية', updated);
+  saveAll(true, ['cases', 'caseArchive'], { force: true });
+  refreshAllViews();
+  refreshOpenCasePreview(caseCode);
+  closeModal(layerId);
+  notifySaved(`توزيع خدمات الحالة (${updated.name})`);
+}
+
+export function toggleNestedApptMode(layerId) {
+  const wrap = document.getElementById(`${layerId}_body`);
+  if (!wrap) return;
+  const modeVal = wrap.querySelector('.nested-appt-mode')?.value || 'recurring';
+  const isSingle = modeVal === 'custom' || modeVal === 'eval_followup';
+  const isRange = modeVal === 'custom_range';
+  const isEval = modeVal === 'eval_followup';
+
+  const daysWrap = wrap.querySelector('.nested-appt-days-wrap');
+  const singleWrap = wrap.querySelector('.nested-appt-single-wrap');
+  const startWrap = wrap.querySelector('.nested-appt-start-wrap');
+  const endWrap = wrap.querySelector('.nested-appt-end-wrap');
+  const evalWrap = wrap.querySelector('.nested-appt-eval-wrap');
+
+  if (daysWrap) daysWrap.style.display = isSingle ? 'none' : 'block';
+  if (singleWrap) singleWrap.style.display = isSingle ? 'block' : 'none';
+  if (startWrap) startWrap.style.display = isSingle ? 'none' : 'block';
+  if (endWrap) endWrap.style.display = isRange ? 'block' : 'none';
+  if (evalWrap) evalWrap.style.display = isEval ? 'block' : 'none';
+}
+
+export function openNestedCaseAppointmentModal(caseCode, ruleId = '') {
+  const c = (state.cases || []).find((x) => x.code === caseCode);
+  if (!c) return;
+  const existingRule = ruleId ? (state.caseSchedules || []).find((r) => r.id === ruleId) : null;
+  const layerId = `nestedApptModal_${Date.now()}`;
+  const specialties = getSpecialtiesList();
+  const visibleStaff = dedupByKey(filterByBranchAccess(state.staff), (s) => s.id);
+  const today = getTodayISO();
+
+  let modeValue = 'recurring';
+  if (existingRule) {
+    if (existingRule.mode === 'custom' && existingRule.customSpan === 'date_range') modeValue = 'custom_range';
+    else if (existingRule.mode === 'custom_range') modeValue = 'custom_range';
+    else if (existingRule.mode === 'single') modeValue = 'custom';
+    else modeValue = existingRule.mode || 'recurring';
+  }
+  const defaultSp = existingRule?.specialty || c.assignments?.[0]?.specialty || specialties[0] || '';
+  const defaultStaffId =
+    existingRule?.staffId ||
+    c.assignments?.find((a) => a.specialty === defaultSp)?.staffId ||
+    c.assignments?.[0]?.staffId ||
+    '';
+  const selectedDays = new Set(existingRule?.daysOfWeek || []);
+
+  const html = `
+    <div id="${esc(layerId)}_body" class="fs-modal-tabs-stack">
+      <div class="preview-section-card accent-blue">
+        <div class="preview-section-head">
+          <h4>${existingRule ? '✏️ تعديل خطة موعد' : '➕ إضافة / جدولة موعد جديد'} — ${esc(c.name)} (${esc(c.code)})</h4>
+        </div>
+        <div class="grid">
+          <div>
+            <label>الخدمة / التخصص</label>
+            <select class="nested-appt-specialty">
+              ${specialties.map((sp) => `<option value="${esc(sp)}" ${sp === defaultSp ? 'selected' : ''}>${esc(sp)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label>الأخصائي المسؤول</label>
+            <select class="nested-appt-staff">
+              <option value="">— اختر الأخصائي —</option>
+              ${visibleStaff
+                .map(
+                  (st) =>
+                    `<option value="${esc(st.id)}" ${st.id === defaultStaffId ? 'selected' : ''}>${esc(st.name)} (${esc(st.branch)})</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+          <div>
+            <label>نوع الجدولة</label>
+            <select class="nested-appt-mode" onchange="toggleNestedApptMode('${esc(layerId)}')">
+              <option value="recurring" ${modeValue === 'recurring' ? 'selected' : ''}>دائم أسبوعياً 🔄</option>
+              <option value="custom" ${modeValue === 'custom' ? 'selected' : ''}>موعد يوم مخصص 📌</option>
+              <option value="custom_range" ${modeValue === 'custom_range' ? 'selected' : ''}>فترة محددة 📆</option>
+              <option value="eval_followup" ${modeValue === 'eval_followup' ? 'selected' : ''}>تقييم / متابعة 📋</option>
+            </select>
+          </div>
+          <div class="nested-appt-eval-wrap" style="display:${modeValue === 'eval_followup' ? 'block' : 'none'}">
+            <label>نوع التقييم</label>
+            <select class="nested-appt-evalkind">
+              <option value="تقييم أولي" ${(existingRule?.evalKind || 'تقييم أولي') === 'تقييم أولي' ? 'selected' : ''}>تقييم أولي</option>
+              <option value="متابعة دورية" ${existingRule?.evalKind === 'متابعة دورية' ? 'selected' : ''}>متابعة دورية</option>
+            </select>
+          </div>
+          <div>
+            <label>الحالة</label>
+            <select class="nested-appt-status">
+              <option value="نشط 🔄" ${(existingRule?.status || 'نشط 🔄') === 'نشط 🔄' ? 'selected' : ''}>نشط 🔄</option>
+              <option value="موقوف مؤقتاً ⏸️" ${existingRule?.status === 'موقوف مؤقتاً ⏸️' ? 'selected' : ''}>موقوف مؤقتاً ⏸️</option>
+            </select>
+          </div>
+          <div>
+            <label>من الساعة</label>
+            <input type="time" class="nested-appt-start" value="${esc(existingRule?.startTime || '10:00')}" />
+          </div>
+          <div>
+            <label>إلى الساعة</label>
+            <input type="time" class="nested-appt-end" value="${esc(existingRule?.endTime || '10:45')}" />
+          </div>
+          <div class="nested-appt-single-wrap" style="display:${modeValue === 'custom' || modeValue === 'eval_followup' ? 'block' : 'none'}">
+            <label>تاريخ الموعد</label>
+            <input type="date" class="nested-appt-single-date" value="${esc(existingRule?.singleDate || today)}" />
+          </div>
+          <div class="nested-appt-start-wrap" style="display:${modeValue === 'custom' || modeValue === 'eval_followup' ? 'none' : 'block'}">
+            <label>تاريخ البداية</label>
+            <input type="date" class="nested-appt-start-date" value="${esc(existingRule?.startDate || today)}" />
+          </div>
+          <div class="nested-appt-end-wrap" style="display:${modeValue === 'custom_range' ? 'block' : 'none'}">
+            <label>تاريخ النهاية</label>
+            <input type="date" class="nested-appt-end-date" value="${esc(existingRule?.endDate || '')}" />
+          </div>
+        </div>
+
+        <div class="nested-appt-days-wrap" style="margin-top:10px;display:${modeValue === 'custom' || modeValue === 'eval_followup' ? 'none' : 'block'}">
+          <label>أيام الأسبوع المعتمدة</label>
+          <div class="weekday-chips">
+            ${WORK_DAYS_LIST.map(
+              (d) =>
+                `<label class="weekday-chip"><input type="checkbox" class="nested-appt-day" value="${esc(d)}" ${selectedDays.has(d) ? 'checked' : ''} /><span>${esc(d)}</span></label>`
+            ).join('')}
+          </div>
+        </div>
+
+        <label style="margin-top:8px">ملاحظات الموعد</label>
+        <input class="nested-appt-notes" value="${esc(existingRule?.notes || '')}" placeholder="تفاصيل إضافية أو تعليمات للأخصائي..." />
+
+        <div id="${esc(layerId)}_err" class="muted-text" style="color:var(--accent-red,#dc2626);font-weight:700;margin-top:8px"></div>
+
+        <div class="row-btns" style="margin-top:12px">
+          <button type="button" class="small green" onclick="submitNestedCaseAppointment('${esc(layerId)}','${esc(c.code)}','${esc(existingRule?.id || '')}')">💾 حفظ الموعد والمزامنة الفورية</button>
+          <button type="button" class="small gray" onclick="closeModal('${esc(layerId)}')">✕ إلغاء</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  openNestedFullscreenModal({
+    id: layerId,
+    title: existingRule ? `✏️ تعديل موعد (${c.name})` : `🗓️ إضافة موعد (${c.name})`,
+    html,
+    showWa: false,
+    onSave: () => submitNestedCaseAppointment(layerId, c.code, existingRule?.id || ''),
+    saveLabel: '💾 حفظ الموعد',
+  });
+}
+
+export function submitNestedCaseAppointment(layerId, caseCode, ruleId = '') {
+  const wrap = document.getElementById(`${layerId}_body`);
+  const errEl = document.getElementById(`${layerId}_err`);
+  if (!wrap) return;
+  if (errEl) errEl.textContent = '';
+
+  const modeRaw = wrap.querySelector('.nested-appt-mode')?.value || 'recurring';
+  const mode = modeRaw === 'custom_range' ? 'custom' : modeRaw;
+  const customSpan = modeRaw === 'custom_range' ? 'date_range' : modeRaw === 'custom' ? 'single_date' : '';
+  const daysOfWeek = [...wrap.querySelectorAll('.nested-appt-day:checked')].map((el) => el.value);
+
+  const res = saveNestedCaseAppointmentRule({
+    caseCode,
+    ruleId,
+    specialty: wrap.querySelector('.nested-appt-specialty')?.value || '',
+    staffId: wrap.querySelector('.nested-appt-staff')?.value || '',
+    mode,
+    customSpan,
+    evalKind: wrap.querySelector('.nested-appt-evalkind')?.value || 'تقييم أولي',
+    status: wrap.querySelector('.nested-appt-status')?.value || 'نشط 🔄',
+    daysOfWeek,
+    singleDate: wrap.querySelector('.nested-appt-single-date')?.value || '',
+    startDate: wrap.querySelector('.nested-appt-start-date')?.value || '',
+    endDate: wrap.querySelector('.nested-appt-end-date')?.value || '',
+    startTime: wrap.querySelector('.nested-appt-start')?.value || '',
+    endTime: wrap.querySelector('.nested-appt-end')?.value || '',
+    notes: wrap.querySelector('.nested-appt-notes')?.value || '',
+  });
+
+  if (!res.ok) {
+    if (errEl) errEl.textContent = `🚫 ${res.error}`;
+    showToast(`🚫 ${res.error}`, 4000);
+    return;
+  }
+
+  refreshOpenCasePreview(caseCode);
+  closeModal(layerId);
+}
+
 export function viewCase(code) {
   const c = state.cases.find((x) => x.code === code);
   if (!c) return;
@@ -1729,7 +2100,43 @@ export function viewCase(code) {
     waPhone: c.phone || '',
     waText: buildCaseWhatsappText(c),
     callPhone: c.phone || '',
-    onEdit: () => editCase(c.code),
+    editLabel: '✏️ تعديل مباشر',
+    saveLabel: '💾 حفظ',
+    keepOpenOnEdit: true,
+    onEdit: () => {
+      const contentEl = document.getElementById('modalCaseContent');
+      const stack = contentEl?.querySelector('.case-preview-stack');
+      if (stack) {
+        const basicBtn = stack.querySelector('.pv-tab-btn[data-pv-tab="basic"]');
+        if (basicBtn) switchCasePreviewTab(basicBtn, 'basic');
+        const panel = stack.querySelector('.pv-case-edit-panel');
+        if (panel) {
+          panel.style.display = 'block';
+          panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
+      }
+      closeModal('modalCase');
+      editCase(c.code);
+    },
+    onSave: () => {
+      const contentEl = document.getElementById('modalCaseContent');
+      const panel = contentEl?.querySelector('.pv-case-edit-panel');
+      if (panel && panel.style.display !== 'none') {
+        const saveBtn = panel.querySelector('button.green');
+        if (saveBtn) {
+          saveInlineCasePreviewData(saveBtn, c.code);
+          return;
+        }
+      }
+      const basicBtn = contentEl?.querySelector('.pv-tab-btn[data-pv-tab="basic"]');
+      if (basicBtn) switchCasePreviewTab(basicBtn, 'basic');
+      if (panel) {
+        panel.style.display = 'block';
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        showToast('✏️ عدّل البيانات في النموذج المباشر ثم اضغط حفظ');
+      }
+    },
   });
 }
 
@@ -1825,6 +2232,11 @@ export function registerCasesGlobals() {
     deleteFilteredCases,
     editCase,
     viewCase,
+    openNestedCaseServiceModal,
+    submitNestedCaseServices,
+    toggleNestedApptMode,
+    openNestedCaseAppointmentModal,
+    submitNestedCaseAppointment,
     switchCasePreviewTab,
     togglePreviewPanel,
     onPreviewRuleModeChange,

@@ -759,6 +759,37 @@ export function copyReport() {
   }
 }
 
+export function openCurrentReportFullscreen() {
+  try {
+    generateReport();
+    state.currentModalCase = null;
+    const html = `
+      <div class="fs-modal-tabs-stack">
+        <div class="preview-section-card accent-teal">
+          <div class="preview-section-head">
+            <h4>📊 ${esc(currentReportMeta.title || 'التقرير الشامل')}</h4>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <span class="badge badge-blue">${esc(currentReportMeta.branchLabel || 'جميع الفروع')}</span>
+              <span class="badge badge-purple">${esc(currentReportMeta.periodLabel || 'كل الفترات')}</span>
+            </div>
+          </div>
+          <div style="overflow-x:auto">${currentReportHtml || '<p class="muted-text">لا توجد بيانات في التقرير المحدد.</p>'}</div>
+        </div>
+      </div>
+    `;
+    configureModalActions({
+      title: `📊 ${currentReportMeta.title || 'معاينة التقرير'}`,
+      html,
+      printHtml: currentReportHtml,
+      showWa: false,
+      saveLabel: '💾 حفظ للأرشيف',
+      onSave: () => saveCurrentReportToArchive(),
+    });
+  } catch (err) {
+    showToast(`❌ تعذر فتح التقرير بملء الشاشة: ${err?.message || 'خطأ غير متوقع'}`);
+  }
+}
+
 export function exportCasesExcel() {
   try {
     const list = getFilteredCases();
@@ -1842,6 +1873,7 @@ export function registerReportsAndExportGlobals() {
     exportReportWord,
     printReport,
     copyReport,
+    openCurrentReportFullscreen,
     exportCasesExcel,
     exportCasesWord,
     exportSectionData,

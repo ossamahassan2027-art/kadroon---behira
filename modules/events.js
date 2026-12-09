@@ -155,13 +155,70 @@ export function viewEventModal(id) {
   const att = state.attendance.filter((a) => a.eventId === e.id);
   const giftList = state.gifts.filter((g) => g.eventId === e.id);
   const html = `
-    <b>التاريخ:</b> ${esc(e.date)} | <b>الفرع:</b> <button type="button" class="link-chip" onclick="openBranchModal('${esc(e.branch)}')">${esc(e.branch)}</button> | <b>النوع:</b> ${esc(e.type)}<br>
-    <b>الوقت:</b> ${esc(e.timeStart || '—')} - ${esc(e.timeEnd || '—')} | <b>المستهدف:</b> ${esc(e.target || '—')}<br>
-    <b>الوصف:</b> ${esc(e.desc || '—')}<br>
-    <b>الشركاء:</b> ${esc(e.partners || '—')}<br>
-    <b>المسجلين في الحضور (${att.length}):</b> ${att.length ? att.map((a) => `<button type="button" class="link-chip" onclick="viewCase('${esc(a.caseCode)}')">${esc(a.caseName)} (${esc(a.status)})</button>`).join(' ') : 'لا يوجد'}<br>
-    <b>توزيع الهدايا والوجبات (${giftList.length}):</b> ${giftList.length ? giftList.map((g) => `<button type="button" class="link-chip" onclick="viewCase('${esc(g.caseCode)}')">${esc(g.caseName)} (${esc(g.giftReceived)})</button>`).join(' ') : 'لا يوجد'}<br>
-    <b>حقول مخصصة:</b> ${esc((e.custom || []).map((f) => `${f.name}: ${f.value}`).join(' | ') || 'لا يوجد')}
+    <div class="fs-modal-tabs-stack" data-active-pv-tab="details">
+      <div class="preview-section-card accent-purple" style="padding:10px 12px">
+        <div class="preview-section-head" style="border-bottom:0;margin-bottom:4px;padding-bottom:0">
+          <div>
+            <h4 style="margin-bottom:4px">🎉 ${esc(e.name)} <span class="badge badge-purple">${esc(e.type)}</span></h4>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+              <span class="badge badge-blue">📅 ${esc(e.date)}</span>
+              <button type="button" class="link-chip" onclick="openBranchModal('${esc(e.branch)}')">🏢 ${esc(e.branch)}</button>
+            </div>
+          </div>
+        </div>
+        <div class="tabs-inner pv-tabs-bar" style="margin:10px 0 0">
+          <button type="button" class="pv-tab-btn active" data-pv-tab="details" onclick="switchFullscreenModalTab(this,'details')">🎉 التفاصيل</button>
+          <button type="button" class="pv-tab-btn" data-pv-tab="attendance" onclick="switchFullscreenModalTab(this,'attendance')">✅ الحضور (${att.length})</button>
+          <button type="button" class="pv-tab-btn" data-pv-tab="gifts" onclick="switchFullscreenModalTab(this,'gifts')">🎁 الهدايا والوجبات (${giftList.length})</button>
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="details" style="display:block">
+        <div class="preview-section-card accent-teal">
+          <div class="preview-section-head"><h4>📋 بطاقة المناسبة</h4></div>
+          <div class="preview-kv-grid">
+            <div class="preview-kv-item"><b>التاريخ</b>${esc(e.date)}</div>
+            <div class="preview-kv-item"><b>التوقيت</b>${esc(e.timeStart || '—')} — ${esc(e.timeEnd || '—')}</div>
+            <div class="preview-kv-item"><b>المستهدف</b>${esc(e.target || '—')}</div>
+            <div class="preview-kv-item"><b>الشركاء والجهات</b>${esc(e.partners || '—')}</div>
+            <div class="preview-kv-item"><b>الوصف</b>${esc(e.desc || '—')}</div>
+            <div class="preview-kv-item"><b>حقول مخصصة</b>${esc((e.custom || []).map((f) => `${f.name}: ${f.value}`).join(' | ') || 'لا يوجد')}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="attendance" style="display:none">
+        <div class="preview-section-card accent-blue">
+          <div class="preview-section-head"><h4>✅ المسجلون في الحضور والموافقات (${att.length})</h4></div>
+          ${
+            att.length
+              ? att
+                  .map(
+                    (a) =>
+                      `<div class="case-card"><button type="button" class="link-name-btn" onclick="viewCase('${esc(a.caseCode)}')">${esc(a.caseName)} (${esc(a.caseCode)})</button> <span class="badge badge-green">${esc(a.status)}</span></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا توجد موافقات حضور مسجلة لهذه المناسبة حتى الآن.</p>'
+          }
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="gifts" style="display:none">
+        <div class="preview-section-card accent-pink">
+          <div class="preview-section-head"><h4>🎁 توزيع الهدايا والوجبات (${giftList.length})</h4></div>
+          ${
+            giftList.length
+              ? giftList
+                  .map(
+                    (g) =>
+                      `<div class="case-card"><button type="button" class="link-name-btn" onclick="viewCase('${esc(g.caseCode)}')">${esc(g.caseName)}</button> <span class="badge badge-yellow">${esc(g.giftReceived)}</span><div class="meta">🎁 ${esc(g.giftType)} · 🍱 ${esc(g.mealType)} (${esc(g.mealReceived)})</div></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا توجد عمليات توزيع هدايا أو وجبات مسجلة لهذه المناسبة.</p>'
+          }
+        </div>
+      </div>
+    </div>
   `;
 
   configureModalActions({

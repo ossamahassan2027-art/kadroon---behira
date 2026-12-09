@@ -1,0 +1,216 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'ossamahassan2027@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.-]+$');
+    }
+
+    function isValidBranch(data) {
+      return data.keys().hasAll([
+        'branchKey',
+        'displayName',
+        'username',
+        'password',
+        'editionType',
+        'holderName',
+        'activeDevices',
+        'revokedDeviceIds',
+        'ownerUid',
+        'updatedBy',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'branchKey',
+        'displayName',
+        'username',
+        'password',
+        'editionType',
+        'holderName',
+        'activeDevices',
+        'revokedDeviceIds',
+        'lastBuildId',
+        'lastLaunchUrl',
+        'ownerUid',
+        'ownerEmail',
+        'updatedBy',
+        'updatedAt'
+      ]) &&
+      data.branchKey is string && data.branchKey.size() >= 1 && data.branchKey.size() <= 100 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 80 &&
+      data.password is string && data.password.size() >= 3 && data.password.size() <= 80 &&
+      data.editionType is string && data.editionType in ['branch', 'central', 'central_mohamed_salah', 'central_nesreen_riad', 'developer', 'trial', 'reports', 'field'] &&
+      data.holderName is string && data.holderName.size() <= 120 &&
+      data.activeDevices is list && data.activeDevices.size() <= 50 &&
+      data.revokedDeviceIds is list && data.revokedDeviceIds.size() <= 100 &&
+      data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+      data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 100 &&
+      data.updatedAt is timestamp && data.updatedAt == request.time &&
+      (!('lastBuildId' in data) || (data.lastBuildId is string && data.lastBuildId.size() <= 80)) &&
+      (!('lastLaunchUrl' in data) || (data.lastLaunchUrl is string && data.lastLaunchUrl.size() <= 1500)) &&
+      (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 120));
+    }
+
+    function isValidGeneratedBuild(data) {
+      return data.keys().hasAll([
+        'id',
+        'editionType',
+        'branch',
+        'title',
+        'ownerUid',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'editionType',
+        'branch',
+        'title',
+        'holderName',
+        'issuedBy',
+        'startTab',
+        'autoCloud',
+        'lockBranch',
+        'editionLocked',
+        'launchUrl',
+        'ownerUid',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.id is string && data.id.size() >= 1 && data.id.size() <= 80 &&
+      data.editionType is string && data.editionType.size() >= 1 && data.editionType.size() <= 60 &&
+      data.branch is string && data.branch.size() >= 1 && data.branch.size() <= 100 &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+      data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+      data.updatedAt is timestamp && data.updatedAt == request.time &&
+      (!('holderName' in data) || (data.holderName is string && data.holderName.size() <= 120)) &&
+      (!('issuedBy' in data) || (data.issuedBy is string && data.issuedBy.size() <= 100)) &&
+      (!('startTab' in data) || (data.startTab is string && data.startTab.size() <= 60)) &&
+      (!('autoCloud' in data) || data.autoCloud is bool) &&
+      (!('lockBranch' in data) || data.lockBranch is bool) &&
+      (!('editionLocked' in data) || data.editionLocked is bool) &&
+      (!('launchUrl' in data) || (data.launchUrl is string && data.launchUrl.size() <= 1500)) &&
+      (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60));
+    }
+
+    function isValidAppData(data) {
+      return data.keys().hasAll([
+        'collectionName',
+        'payloadJson',
+        'itemCount',
+        'revisionMs',
+        'ownerUid',
+        'updatedBy',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'collectionName',
+        'payloadJson',
+        'itemCount',
+        'revisionMs',
+        'ownerUid',
+        'updatedBy',
+        'updatedAt'
+      ]) &&
+      data.collectionName is string && data.collectionName.size() >= 1 && data.collectionName.size() <= 80 &&
+      data.payloadJson is string && data.payloadJson.size() <= 900000 &&
+      data.itemCount is int && data.itemCount >= 0 &&
+      data.revisionMs is int && data.revisionMs >= 0 &&
+      data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+      data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 100 &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'updatedAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'branchKey', 'updatedAt']) &&
+      data.uid == uid &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+      data.role is string && data.role in ['developer', 'central', 'branch'] &&
+      data.updatedAt is timestamp && data.updatedAt == request.time &&
+      (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+      (!('branchKey' in data) || (data.branchKey is string && data.branchKey.size() <= 100));
+    }
+
+    function isValidAdmin(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+      data.uid == uid &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /branches/{branchId} {
+      allow get, list: if isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(branchId) &&
+        isValidBranch(request.resource.data) &&
+        (isVerifiedAdmin() || (isSignedIn() && request.resource.data.ownerUid == request.auth.uid));
+      allow update: if isValidId(branchId) &&
+        isValidBranch(request.resource.data) &&
+        request.resource.data.branchKey == resource.data.branchKey &&
+        (isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid && request.resource.data.ownerUid == resource.data.ownerUid));
+      allow delete: if isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+
+    match /generatedBuilds/{buildId} {
+      allow get, list: if isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(buildId) &&
+        isValidGeneratedBuild(request.resource.data) &&
+        (isVerifiedAdmin() || (isSignedIn() && request.resource.data.ownerUid == request.auth.uid));
+      allow update: if isValidId(buildId) &&
+        isValidGeneratedBuild(request.resource.data) &&
+        (isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid && request.resource.data.ownerUid == resource.data.ownerUid));
+      allow delete: if isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+
+    match /appData/{collectionKey} {
+      allow get, list: if isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(collectionKey) &&
+        isValidAppData(request.resource.data) &&
+        (isVerifiedAdmin() || (isSignedIn() && request.resource.data.ownerUid == request.auth.uid));
+      allow update: if isValidId(collectionKey) &&
+        isValidAppData(request.resource.data) &&
+        (isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid && request.resource.data.ownerUid == resource.data.ownerUid));
+      allow delete: if isVerifiedAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+
+    match /users/{uid} {
+      allow get: if isVerifiedAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow list: if isVerifiedAdmin();
+      allow create: if isValidId(uid) &&
+        isValidUser(request.resource.data, uid) &&
+        (isVerifiedAdmin() || (isSignedIn() && request.auth.uid == uid && request.resource.data.role == 'branch'));
+      allow update: if isValidId(uid) &&
+        isValidUser(request.resource.data, uid) &&
+        (isVerifiedAdmin() || (isSignedIn() && request.auth.uid == uid && request.resource.data.role == resource.data.role));
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /admins/{uid} {
+      allow get: if isVerifiedAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow list: if isVerifiedAdmin();
+      allow create, update: if isValidId(uid) && isVerifiedAdmin() && isValidAdmin(request.resource.data, uid);
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+  }
+}

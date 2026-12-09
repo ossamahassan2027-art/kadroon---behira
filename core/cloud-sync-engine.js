@@ -20,6 +20,7 @@ import {
   esc,
   inspectFirebaseReadiness,
   notifySaved,
+  openModal,
   refreshAllViews,
   saveAll,
   showToast,
@@ -324,7 +325,26 @@ export async function runIncrementalCloudSync(showMsg = true) {
       return { ok: false, reason: 'offline' };
     }
 
-    if (!info.enabled || !info.configured) {
+    const hasRtdbUrl = Boolean(state.cloudConfig?.enabled && state.cloudConfig?.dbUrl);
+    if (!hasRtdbUrl && info.firestoreConfigured) {
+      updateCloudUI('syncing');
+      if (typeof window !== 'undefined' && typeof window.syncFirestoreNow === 'function') {
+        const fsRes = await window.syncFirestoreNow(showMsg);
+        if (fsRes?.ok) {
+          state.pendingSync = 0;
+          try {
+            localStorage.setItem('casefile_pending_sync', '0');
+          } catch {}
+          clearAllDirtyCollections();
+          updateCloudUI('synced');
+          return { ok: true, firestore: true };
+        }
+      }
+      updateCloudUI();
+      return { ok: false, firestoreAuthPending: !info.firestoreSignedIn };
+    }
+
+    if (!info.enabled || !info.configured || !hasRtdbUrl) {
       state.pendingSync = 0;
       try {
         localStorage.setItem('casefile_pending_sync', '0');
@@ -429,7 +449,23 @@ export async function runIncrementalCloudSync(showMsg = true) {
 async function runIncrementalCloudPullInternal({ showMsg = false, silentMergeOnly = false } = {}) {
   const info = inspectFirebaseReadiness();
   const quota = getSparkQuotaSummary();
-  if (!navigator.onLine || !info.configured || (!info.enabled && !showMsg) || quota.fallbackActive) {
+  const hasRtdbUrl = Boolean(state.cloudConfig?.dbUrl && state.cloudConfig?.enabled);
+
+  if (!hasRtdbUrl && info.firestoreConfigured) {
+    if (!navigator.onLine || quota.fallbackActive) return false;
+    if (!info.firestoreSignedIn) {
+      if (showMsg && typeof window.pullFirestoreNow === 'function') {
+        return window.pullFirestoreNow(true);
+      }
+      return false;
+    }
+    if (typeof window.pullFirestoreNow === 'function') {
+      return window.pullFirestoreNow(showMsg);
+    }
+    return false;
+  }
+
+  if (!navigator.onLine || !info.configured || (!info.enabled && !showMsg) || quota.fallbackActive || !state.cloudConfig?.dbUrl) {
     if (showMsg && quota.fallbackActive) {
       showToast('🛡️ الوضع المحلي مفعل تلقائياً لبلوغ الحد المجاني — قم بصيانة السحابة أو انتظر تجدد الحصة');
     } else if (showMsg) {
@@ -534,7 +570,15 @@ export function startRealtimeSyncScheduler() {
     }
     const info = inspectFirebaseReadiness();
     const quota = getSparkQuotaSummary();
-    if (!info.enabled || !info.configured || quota.fallbackActive) return;
+    const hasRtdbUrl = Boolean(state.cloudConfig?.enabled && state.cloudConfig?.dbUrl);
+    if (quota.fallbackActive || (!hasRtdbUrl && !info.firestoreSignedIn)) return;
+    if (!hasRtdbUrl && info.firestoreSignedIn) {
+      if (state.pendingSync > 0 || getDirtyCollections().length > 0) {
+        runIncrementalCloudSync(false);
+      }
+      return;
+    }
+    if (!info.enabled || !info.configured) return;
 
     if (state.pendingSync > 0 || getDirtyCollections().length > 0) {
       runIncrementalCloudSync(false);
@@ -618,8 +662,7 @@ export function renderCloudMaintenancePreview() {
 
 export function openCloudMaintenanceModal() {
   renderCloudMaintenancePreview();
-  const modal = document.getElementById('modalCloudMaintenance');
-  if (modal) modal.classList.add('open');
+  openModal('modalCloudMaintenance');
 }
 
 export async function executeCloudMaintenance() {

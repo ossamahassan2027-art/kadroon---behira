@@ -548,7 +548,7 @@ export function renderSchedules() {
           </td>
         </tr>`;
       })
-      .join('') || '<tr><td colspan="7" style="text-align:center;color:#64748b">لا توجد مواعيد مسجلة</td></tr>';
+      .join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">لا توجد مواعيد مسجلة</td></tr>';
 
   const pagWrap = document.getElementById('schedulesPaginationWrap');
   if (pagWrap) {
@@ -591,6 +591,26 @@ export function confirmSafeDeleteSchedule(btn, id) {
   return armOrConfirmDelete(btn, () => deleteSchedule(id, true));
 }
 
+export function applyScheduleModalStatus(scheduleId, actionOrStatus, triggerBtn) {
+  const s = (state.schedules || []).find((x) => x.id === scheduleId);
+  if (!s) return;
+  if (actionOrStatus === 'done' || actionOrStatus === 'absent') {
+    applyTodaySessionAction(scheduleId, actionOrStatus);
+  } else {
+    s.status = actionOrStatus;
+    s.updatedAtMs = Date.now();
+    saveAll(true, ['schedules', 'cases', 'caseArchive'], { force: true });
+    refreshAllViews();
+    notifySaved(`تحديث حالة الموعد إلى (${actionOrStatus})`);
+  }
+  const updated = (state.schedules || []).find((x) => x.id === scheduleId);
+  const modalBox = triggerBtn?.closest('.modal-box') || document.getElementById('modalCase');
+  const badgeEl = modalBox?.querySelector('[data-sch-status-badge]');
+  if (badgeEl && updated) {
+    badgeEl.textContent = updated.status;
+  }
+}
+
 export function viewScheduleModal(id) {
   const s = state.schedules.find((x) => x.id === id);
   if (!s) return;
@@ -600,15 +620,36 @@ export function viewScheduleModal(id) {
   const phone = linkedCase?.phone || linkedStaff?.phone || '';
 
   const html = `
-    <b>النطاق:</b> ${s.scope === 'case' ? 'موعد حالة' : 'موعد عام للمركز / الفرع'}<br>
-    <b>الفرع:</b> <button type="button" class="link-chip" onclick="openBranchModal('${esc(s.branch)}')">${esc(s.branch)}</button><br>
-    ${s.caseName ? `<b>الحالة:</b> <button type="button" class="link-chip" onclick="viewCase('${esc(s.caseCode)}')">${esc(s.caseName)} (${esc(s.caseCode)})</button><br>` : ''}
-    ${s.specialty ? `<b>التخصص:</b> ${esc(s.specialty)}<br>` : ''}
-    <b>التاريخ والوقت:</b> ${esc(s.date)} - ${esc(s.time || '—')} (${esc(s.duration || 45)} دقيقة)<br>
-    <b>النوع:</b> ${esc(s.type)}<br>
-    <b>التفاصيل:</b> ${esc(s.title || '—')}<br>
-    <b>المسؤول / الأخصائي:</b> ${linkedStaff ? `<button type="button" class="link-chip" onclick="viewStaffModal('${esc(linkedStaff.id)}')">${esc(s.staffName)}</button>` : esc(s.staffName || 'غير محدد')}<br>
-    <b>حالة الموعد:</b> ${esc(s.status)}
+    <div class="fs-modal-tabs-stack" data-active-pv-tab="info">
+      <div class="preview-section-card accent-blue">
+        <div class="preview-section-head">
+          <h4>📅 تفاصيل الموعد: ${esc(s.title || s.type)}</h4>
+          <span class="badge badge-teal" data-sch-status-badge>${esc(s.status)}</span>
+        </div>
+        <div class="preview-kv-grid">
+          <div class="preview-kv-item"><b>النطاق</b>${s.scope === 'case' ? 'موعد حالة' : 'موعد عام للمركز / الفرع'}</div>
+          <div class="preview-kv-item"><b>الفرع</b><button type="button" class="link-chip" onclick="openBranchModal('${esc(s.branch)}')">🏢 ${esc(s.branch)}</button></div>
+          <div class="preview-kv-item"><b>التاريخ والوقت</b>${esc(s.date)} — ${esc(s.time || '—')} (${esc(s.duration || 45)} دقيقة)</div>
+          <div class="preview-kv-item"><b>نوع الجلسة</b>${esc(s.type)}</div>
+          ${s.caseName ? `<div class="preview-kv-item"><b>الحالة</b><button type="button" class="link-chip" onclick="viewCase('${esc(s.caseCode)}')">📁 ${esc(s.caseName)} (${esc(s.caseCode)})</button></div>` : ''}
+          ${s.specialty ? `<div class="preview-kv-item"><b>التخصص</b>${esc(s.specialty)}</div>` : ''}
+          <div class="preview-kv-item"><b>المسؤول / الأخصائي</b>${linkedStaff ? `<button type="button" class="link-chip" onclick="viewStaffModal('${esc(linkedStaff.id)}')">👤 ${esc(s.staffName)}</button>` : esc(s.staffName || 'غير محدد')}</div>
+          <div class="preview-kv-item"><b>الهاتف للتواصل</b>${phone ? `<a class="inline-tel" href="tel:${esc(phone)}">${esc(phone)}</a>` : '—'}</div>
+        </div>
+      </div>
+
+      <div class="preview-section-card accent-teal">
+        <div class="preview-section-head">
+          <h4>⚡ تحديث حالة الجلسة فورياً</h4>
+        </div>
+        <div class="row-btns">
+          <button type="button" class="small green" onclick="applyScheduleModalStatus('${esc(s.id)}','done',this)">✅ تم الحضور</button>
+          <button type="button" class="small orange" onclick="applyScheduleModalStatus('${esc(s.id)}','absent',this)">⚠️ غائب</button>
+          <button type="button" class="small purple" onclick="applyScheduleModalStatus('${esc(s.id)}','مؤجل ⏸️',this)">⏸️ مؤجل</button>
+          <button type="button" class="small blue" onclick="applyScheduleModalStatus('${esc(s.id)}','مجدول 🕒',this)">🕒 مجدول</button>
+        </div>
+      </div>
+    </div>
   `;
 
   configureModalActions({
@@ -825,6 +866,70 @@ export function renderTodaySessions() {
           </div>`;
         })
         .join('') || '<p class="muted-text">لا توجد حالات بموعد متابعة مسجل لتاريخ اليوم (' + esc(today) + ').</p>';
+  }
+
+  const upcomingContainer = document.getElementById('todayUpcomingTasksList');
+  const upcomingCountEl = document.getElementById('upcomingTasksCountBadge');
+  if (upcomingContainer || upcomingCountEl) {
+    const plus7Date = new Date();
+    plus7Date.setDate(plus7Date.getDate() + 7);
+    const maxIso = `${plus7Date.getFullYear()}-${String(plus7Date.getMonth() + 1).padStart(2, '0')}-${String(plus7Date.getDate()).padStart(2, '0')}`;
+
+    const upcomingSch = visibleSch
+      .filter((s) => s.date && s.date > today && s.date <= maxIso && !(s.status || '').includes('ملغي'))
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.time || '').localeCompare(String(b.time || '')))
+      .slice(0, 12);
+
+    const upcomingFollows = visibleCases
+      .filter((c) => c.nextFollow && c.nextFollow > today && c.nextFollow <= maxIso)
+      .sort((a, b) => String(a.nextFollow || '').localeCompare(String(b.nextFollow || '')))
+      .slice(0, 12);
+
+    const totalUpcoming = upcomingSch.length + upcomingFollows.length;
+    if (upcomingCountEl) upcomingCountEl.textContent = String(totalUpcoming);
+
+    if (upcomingContainer) {
+      const schCards = upcomingSch.map((s) => {
+        const c = s.caseCode ? state.cases.find((x) => x.code === s.caseCode) : null;
+        return `<div class="case-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <button type="button" class="link-name-btn" onclick="viewScheduleModal('${esc(s.id)}')">🗓️ ${esc(s.date)} ${s.time ? `(${esc(s.time)})` : ''} — ${esc(s.title || s.type)}</button>
+            <span class="badge badge-blue">${esc(s.status || 'مجدول 🕒')}</span>
+          </div>
+          <div class="meta">
+            📍 <button type="button" class="link-chip" onclick="openBranchModal('${esc(s.branch)}')">${esc(s.branch)}</button>
+            ${c ? ` · 👤 <button type="button" class="link-chip" onclick="viewCase('${esc(c.code)}')">${esc(c.name)}</button>` : ''}
+            ${s.staffName ? ` · 🧑‍⚕️ ${esc(s.staffName)}` : ''}
+          </div>
+          <div class="row-btns">
+            <button type="button" class="small blue" onclick="viewScheduleModal('${esc(s.id)}')">👁️ تفاصيل الموعد</button>
+            ${c ? `<button type="button" class="small teal" onclick="viewCase('${esc(c.code)}')">📁 ملف الحالة</button>` : ''}
+          </div>
+        </div>`;
+      });
+
+      const caseCards = upcomingFollows.map((c) => {
+        return `<div class="case-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <button type="button" class="link-name-btn" onclick="viewCase('${esc(c.code)}')">🔄 متابعة: ${esc(c.name)} (${esc(c.code)})</button>
+            <span class="badge badge-yellow">📅 ${esc(c.nextFollow)}</span>
+          </div>
+          <div class="meta">
+            📍 <button type="button" class="link-chip" onclick="openBranchModal('${esc(c.branch)}')">${esc(c.branch)}</button>
+            · الحالة: ${esc(c.status || '—')}
+            ${c.phone ? ` · 📞 <a class="inline-tel" href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ''}
+          </div>
+          <div class="row-btns">
+            <button type="button" class="small green" onclick="applyTodayCaseAction('${esc(c.code)}','done')">✅ إتمام الآن</button>
+            <button type="button" class="small blue" onclick="viewCase('${esc(c.code)}')">👁️ عرض الملف</button>
+          </div>
+        </div>`;
+      });
+
+      upcomingContainer.innerHTML =
+        [...schCards, ...caseCards].join('') ||
+        '<p class="muted-text">لا توجد مواعيد أو متابعات مجدولة خلال الأيام السبعة القادمة.</p>';
+    }
   }
 }
 
@@ -1213,20 +1318,86 @@ export function viewStaffModal(id) {
   );
   state.currentModalCase = null;
   const html = `
-    ${st.seq ? `<b>الرقم المسلسل:</b> #${esc(st.seq)}<br>` : ''}
-    <b>الاسم:</b> ${esc(st.name)} ${st.isBranchManager ? '<span class="badge badge-yellow">⭐ مدير فرع</span>' : ''}<br>
-    <b>المسمى الوظيفي / التخصص:</b> ${esc(st.role)}<br>
-    ${(st.specialties || []).length ? `<b>التخصصات المعتمدة:</b> ${esc(st.specialties.join(' · '))}<br>` : ''}
-    <b>الفرع:</b> <button type="button" class="link-chip" onclick="openBranchModal('${esc(st.branch)}')">${esc(st.branch)}</button><br>
-    ${st.center ? `<b>مركز الشباب / مقر العمل:</b> ${esc(st.center)}<br>` : ''}
-    <b>الهاتف:</b> ${st.phone ? `<a class="inline-tel" href="tel:${esc(st.phone)}">${esc(st.phone)}</a>` : 'غير مسجل بعد'}<br>
-    <b>الرقم القومي:</b> ${esc(st.national || '—')}<br>
-    <b>مواعيد العمل / الشفت:</b> ${esc(st.shift || '—')}<br>
-    <b>حالة العمل:</b> ${esc(st.status || 'على رأس العمل ✅')}<br>
-    <b>ملاحظات:</b> ${esc(st.notes || '—')}<hr>
-    <b>المواعيد الأسبوعية الدائمة (${myRules.length}):</b> ${myRules.length ? myRules.map((r) => `<button type="button" class="link-chip" onclick="openCaseAppointmentsTab('${esc(r.caseCode)}')">${esc(r.caseName)} (${esc(r.specialty)}: ${r.mode === 'single' ? esc(r.singleDate) : esc((r.daysOfWeek || []).join('، '))} ${esc(r.startTime)}–${esc(r.endTime)})</button>`).join(' ') : 'لا توجد خطط أسبوعية بعد'}<br><br>
-    <b>حالاته التي يعمل معها (${assignedCases.length}):</b> ${assignedCases.length ? assignedCases.map((c) => `<button type="button" class="link-chip" onclick="viewCase('${esc(c.code)}')">${esc(c.code)} - ${esc(c.name)}</button>`).join(' ') : 'لا توجد حالات موزعة عليه بعد'}<br><br>
-    <b>المواعيد المرتبطة به (${assignedSch.length}):</b> ${assignedSch.length ? assignedSch.map((s) => `<button type="button" class="link-chip" onclick="viewScheduleModal('${esc(s.id)}')">${esc(s.date)} ${esc(s.time || '')} (${esc(s.caseName || s.title)})</button>`).join(' ') : 'لا يوجد'}
+    <div class="fs-modal-tabs-stack" data-active-pv-tab="basic">
+      <div class="preview-section-card accent-teal" style="padding:10px 12px">
+        <div class="preview-section-head" style="border-bottom:0;margin-bottom:4px;padding-bottom:0">
+          <div>
+            <h4 style="margin-bottom:4px">👤 ${esc(st.name)} ${st.seq ? `<span class="badge badge-gray">#${esc(st.seq)}</span>` : ''}</h4>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+              <span class="badge badge-blue">${esc(st.role)}</span>
+              ${st.isBranchManager ? '<span class="badge badge-yellow">⭐ مدير فرع</span>' : ''}
+              <span class="badge badge-green">${esc(st.status || 'على رأس العمل ✅')}</span>
+              <button type="button" class="link-chip" onclick="openBranchModal('${esc(st.branch)}')">🏢 ${esc(st.branch)}</button>
+            </div>
+          </div>
+        </div>
+        <div class="tabs-inner pv-tabs-bar" style="margin:10px 0 0">
+          <button type="button" class="pv-tab-btn active" data-pv-tab="basic" onclick="switchFullscreenModalTab(this,'basic')">👤 البيانات الأساسية</button>
+          <button type="button" class="pv-tab-btn" data-pv-tab="cases" onclick="switchFullscreenModalTab(this,'cases')">📁 الحالات الموزعة (${assignedCases.length})</button>
+          <button type="button" class="pv-tab-btn" data-pv-tab="schedules" onclick="switchFullscreenModalTab(this,'schedules')">🗓️ الخطط والمواعيد (${myRules.length + assignedSch.length})</button>
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="basic" style="display:block">
+        <div class="preview-section-card accent-teal">
+          <div class="preview-section-head"><h4>👤 البطاقة الوظيفية</h4></div>
+          <div class="preview-kv-grid">
+            <div class="preview-kv-item"><b>المسمى الوظيفي</b>${esc(st.role)}</div>
+            <div class="preview-kv-item"><b>التخصصات المعتمدة</b>${esc((st.specialties || []).join(' · ') || '—')}</div>
+            <div class="preview-kv-item"><b>مركز الشباب / مقر العمل</b>${esc(st.center || '—')}</div>
+            <div class="preview-kv-item"><b>الهاتف</b>${st.phone ? `<a class="inline-tel" href="tel:${esc(st.phone)}">${esc(st.phone)}</a>` : 'غير مسجل بعد'}</div>
+            <div class="preview-kv-item"><b>الرقم القومي</b>${esc(st.national || '—')}</div>
+            <div class="preview-kv-item"><b>مواعيد العمل / الشفت</b>${esc(st.shift || '—')}</div>
+            <div class="preview-kv-item"><b>ملاحظات</b>${esc(st.notes || '—')}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="cases" style="display:none">
+        <div class="preview-section-card accent-purple">
+          <div class="preview-section-head"><h4>📁 الحالات الموزعة على الأخصائي (${assignedCases.length})</h4></div>
+          ${
+            assignedCases.length
+              ? assignedCases
+                  .map(
+                    (c) =>
+                      `<div class="case-card"><button type="button" class="link-name-btn" onclick="viewCase('${esc(c.code)}')">${esc(c.code)} — ${esc(c.name)}</button> <span class="badge badge-green">${esc(c.status)}</span><div class="meta">🏢 ${esc(c.branch)} · 🩺 ${esc(c.diag || '—')}</div></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا توجد حالات موزعة عليه بعد</p>'
+          }
+        </div>
+      </div>
+
+      <div class="pv-tab-panel" data-pv-panel="schedules" style="display:none">
+        <div class="preview-section-card accent-blue">
+          <div class="preview-section-head"><h4>🔄 الخطط الأسبوعية المعتمدة (${myRules.length})</h4></div>
+          ${
+            myRules.length
+              ? myRules
+                  .map(
+                    (r) =>
+                      `<div class="schedule-rule-card"><button type="button" class="link-name-btn" onclick="viewCase('${esc(r.caseCode)}')">${esc(r.caseName)} (${esc(r.specialty)})</button><div class="meta">📅 ${r.mode === 'single' ? esc(r.singleDate) : esc((r.daysOfWeek || []).join('، '))} · 🕒 ${esc(r.startTime)}–${esc(r.endTime)}</div></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا توجد خطط أسبوعية بعد</p>'
+          }
+        </div>
+        <div class="preview-section-card">
+          <div class="preview-section-head"><h4>📅 الجلسات والمواعيد المرتبطة (${assignedSch.length})</h4></div>
+          ${
+            assignedSch.length
+              ? assignedSch
+                  .map(
+                    (s) =>
+                      `<div class="case-card"><button type="button" class="link-name-btn" onclick="viewScheduleModal('${esc(s.id)}')">📅 ${esc(s.date)} ${esc(s.time || '')}</button> <span class="badge badge-teal">${esc(s.status)}</span><div class="meta">${esc(s.caseName || s.title)}</div></div>`
+                  )
+                  .join('')
+              : '<p class="muted-text">لا توجد مواعيد مرتبطة مسجلة</p>'
+          }
+        </div>
+      </div>
+    </div>
   `;
 
   configureModalActions({
@@ -1364,6 +1535,7 @@ export function registerSchedulesAndStaffGlobals() {
     deleteSchedule,
     confirmSafeDeleteSchedule,
     viewScheduleModal,
+    applyScheduleModalStatus,
     exportSchedulesExcel,
     renderTodaySessions,
     applyTodaySessionAction,

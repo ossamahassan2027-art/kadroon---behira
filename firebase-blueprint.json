@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "BranchCredential": {
+      "title": "BranchCredential",
+      "description": "Branch configuration, login credentials, device activations, and revoked device list synced from Generator Center and Developer Settings.",
+      "type": "object",
+      "properties": {
+        "branchKey": { "type": "string", "description": "Canonical normalized Arabic branch identifier (e.g. الابعاديه)" },
+        "displayName": { "type": "string", "description": "Human-friendly branch display name (editable by developer)" },
+        "username": { "type": "string", "description": "Branch login username for cross-device recovery" },
+        "password": { "type": "string", "description": "Branch login password for cross-device recovery" },
+        "editionType": { "type": "string", "description": "Edition scope type (branch, central, etc.)" },
+        "holderName": { "type": "string", "description": "Assigned branch/central supervisor label" },
+        "activeDevices": { "type": "array", "description": "Registered active device metadata objects" },
+        "revokedDeviceIds": { "type": "array", "description": "List of deactivated/revoked device identifiers" },
+        "lastBuildId": { "type": "string", "description": "Most recent generated build identifier" },
+        "lastLaunchUrl": { "type": "string", "description": "Most recent auto-login edition link" },
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID of the owning admin/operator" },
+        "ownerEmail": { "type": "string", "description": "Firebase Auth verified email" },
+        "updatedBy": { "type": "string", "description": "Actor who updated this branch record" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest update" }
+      },
+      "required": ["branchKey", "displayName", "username", "password", "editionType", "holderName", "activeDevices", "revokedDeviceIds", "ownerUid", "updatedBy", "updatedAt"]
+    },
+    "GeneratedBuild": {
+      "title": "GeneratedBuild",
+      "description": "Metadata for editions generated inside the Developer Generator Center.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "editionType": { "type": "string" },
+        "branch": { "type": "string" },
+        "title": { "type": "string" },
+        "holderName": { "type": "string" },
+        "issuedBy": { "type": "string" },
+        "startTab": { "type": "string" },
+        "autoCloud": { "type": "boolean" },
+        "lockBranch": { "type": "boolean" },
+        "editionLocked": { "type": "boolean" },
+        "launchUrl": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "editionType", "branch", "title", "ownerUid", "updatedAt"]
+    },
+    "AppDataCollection": {
+      "title": "AppDataCollection",
+      "description": "Synchronized JSON collection snapshot preserving existing application collections (cases, staff, schedules, caseSchedules, events, directives, reportArchive, etc.).",
+      "type": "object",
+      "properties": {
+        "collectionName": { "type": "string" },
+        "payloadJson": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "revisionMs": { "type": "integer" },
+        "ownerUid": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collectionName", "payloadJson", "itemCount", "revisionMs", "ownerUid", "updatedBy", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in Firebase user role and branch scope assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["developer", "central", "branch"] },
+        "branchKey": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Authorized admin UID marker.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/BranchCredential" },
+      "description": "Per-branch credentials, editable display names, active device bindings, and revoked devices."
+    },
+    "/generatedBuilds/{buildId}": {
+      "schema": { "$ref": "#/entities/GeneratedBuild" },
+      "description": "Generated editions history persisted from Generator Center."
+    },
+    "/appData/{collectionKey}": {
+      "schema": { "$ref": "#/entities/AppDataCollection" },
+      "description": "Synced application dataset collections (cases, staff, schedules, caseSchedules, events, directives, reportArchive, etc.)."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User role profiles."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin UID whitelist markers."
+    }
+  }
+}

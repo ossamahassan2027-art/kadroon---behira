@@ -101,9 +101,14 @@ export const DEFAULT_THEME_CONFIG = {
   mode: 'light', // 'light' | 'dark'
   primaryColor: '#1e3a8a',
   accentColor: '#2563eb',
-  density: 'comfortable', // 'compact' | 'comfortable' | 'spacious'
-  fontSize: '16px', // '14.5px' | '16px' | '17.5px'
+  density: 'comfortable', // 'compact' | 'balanced' | 'comfortable' | 'spacious'
+  fontFamily: 'Cairo', // 'Cairo' | 'Tajawal' | 'IBM Plex Sans Arabic' | 'Almarai' | 'Noto Kufi Arabic' | 'system'
+  fontSize: '16px', // '14.5px' | '16px' | '17.5px' | '19px'
   radius: 'rounded', // 'sharp' | 'rounded' | 'soft'
+  contentWidth: '1100px', // '1100px' | '1280px' | '100%'
+  panelStyle: 'elevated', // 'elevated' | 'flat' | 'glass'
+  iconStyle: 'standard', // 'standard' | 'outline' | 'filled'
+  iconSize: 'md', // 'sm' | 'md' | 'lg'
 };
 
 export function getTodayISO() {
@@ -314,3 +319,119 @@ export function parseEditionFromUrlOrStorage() {
   }
   return { ...DEFAULT_EDITION_CONFIG };
 }
+
+// ===== إعدادات حسابات الفروع، المطور، وهوية الجهاز (إضافة متوافقة مع Firestore) =====
+export const DEVELOPER_MASTER_PASSCODE = 'Ossama1977';
+export const DEVELOPER_OWNER_EMAIL = 'ossamahassan2027@gmail.com';
+export const DEVELOPER_DISPLAY_NAME = 'أسامة الصماد';
+
+export const BRANCH_DIRECTORY_DEFAULTS = [
+  {
+    docId: 'branch_al_abaadia',
+    branchKey: 'الابعاديه',
+    displayName: 'الأبعادية',
+    editionType: 'branch',
+    holderName: 'إدارة فرع الأبعادية',
+    username: 'abaadia_user',
+    password: 'Kdr#Ab2026',
+  },
+  {
+    docId: 'branch_itay_el_baroud',
+    branchKey: 'ايتاى البارود',
+    displayName: 'إيتاي البارود',
+    editionType: 'branch',
+    holderName: 'إدارة فرع إيتاي البارود',
+    username: 'itay_user',
+    password: 'Kdr#It2026',
+  },
+  {
+    docId: 'branch_bireem',
+    branchKey: 'بريم',
+    displayName: 'بريم',
+    editionType: 'branch',
+    holderName: 'إدارة فرع بريم',
+    username: 'bireem_user',
+    password: 'Kdr#Br2026',
+  },
+  {
+    docId: 'branch_rasheed',
+    branchKey: 'رشيد',
+    displayName: 'رشيد',
+    editionType: 'branch',
+    holderName: 'إدارة فرع رشيد',
+    username: 'rasheed_user',
+    password: 'Kdr#Rs2026',
+  },
+  {
+    docId: 'branch_central_admin',
+    branchKey: 'الإدارة المركزية',
+    displayName: 'الإدارة المركزية (محمد صلاح - نسرين رياض)',
+    editionType: 'central',
+    holderName: 'محمد صلاح - نسرين رياض',
+    username: 'central_admin',
+    password: 'Kdr#Cn2026',
+  },
+];
+
+export function sanitizeFirestoreDocId(rawName) {
+  const norm = normalizeBranchName(rawName || '');
+  const preset = BRANCH_DIRECTORY_DEFAULTS.find((b) => b.branchKey === norm || b.displayName === rawName);
+  if (preset) return preset.docId;
+  const ascii = norm.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (ascii.length >= 3) return `branch_${ascii.slice(0, 64)}`;
+  let hex = '';
+  for (let i = 0; i < norm.length; i++) {
+    hex += norm.charCodeAt(i).toString(16);
+  }
+  return `branch_${(hex || 'custom').slice(0, 80)}`;
+}
+
+export function generateStrongBranchPassword(prefix = 'Kdr') {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  let rand = '';
+  for (let i = 0; i < 6; i++) {
+    rand += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `${prefix}#${rand}`;
+}
+
+export function buildDefaultBranchAccounts() {
+  const nowMs = Date.now();
+  return BRANCH_DIRECTORY_DEFAULTS.map((item) => ({
+    ...item,
+    activeDevices: [],
+    revokedDeviceIds: [],
+    lastBuildId: '',
+    lastLaunchUrl: '',
+    updatedBy: 'النظام',
+    updatedAtMs: nowMs,
+  }));
+}
+
+export function getOrCreateDeviceId() {
+  const STORAGE_KEY = 'kadroon_device_id_v1';
+  try {
+    const existing = localStorage.getItem(STORAGE_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{6,64}$/.test(existing)) return existing;
+  } catch {}
+  const randomPart = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const timePart = Date.now().toString(36).toUpperCase();
+  const nextId = `DEV-${timePart}-${randomPart}`;
+  try {
+    localStorage.setItem(STORAGE_KEY, nextId);
+  } catch {}
+  return nextId;
+}
+
+export function getCurrentDeviceLabel() {
+  if (typeof navigator === 'undefined') return 'جهاز تشغيل';
+  const ua = navigator.userAgent || '';
+  const platform = navigator.platform || '';
+  if (/Android/i.test(ua)) return 'هاتف / تابلت Android';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'جهاز Apple iOS';
+  if (/Windows/i.test(ua) || /Win/i.test(platform)) return 'كمبيوتر Windows';
+  if (/Mac/i.test(ua) || /Mac/i.test(platform)) return 'كمبيوتر Mac';
+  if (/Linux/i.test(ua)) return 'جهاز Linux';
+  return 'متصفح ويب';
+}
+
