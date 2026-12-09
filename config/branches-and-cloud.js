@@ -97,12 +97,12 @@ export function createDefaultWorkHoursConfig() {
 }
 
 export const DEFAULT_THEME_CONFIG = {
-  preset: 'emerald-official',
+  preset: 'kadroon-royal',
   mode: 'light', // 'light' | 'dark'
-  primaryColor: '#0f766e',
-  accentColor: '#0284c7',
+  primaryColor: '#1e3a8a',
+  accentColor: '#2563eb',
   density: 'comfortable', // 'compact' | 'comfortable' | 'spacious'
-  fontSize: '15px', // '13.5px' | '15px' | '16.5px' | '18px'
+  fontSize: '16px', // '14.5px' | '16px' | '17.5px'
   radius: 'rounded', // 'sharp' | 'rounded' | 'soft'
 };
 

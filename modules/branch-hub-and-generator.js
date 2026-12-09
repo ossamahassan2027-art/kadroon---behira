@@ -1473,16 +1473,17 @@ function buildStandalonePortableHtml(cfg, launchUrl) {
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <title>${esc(APP_NAME)} | ${esc(cfg.title)}</title>
 <style>
-*{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif}
-body{margin:0;background:#f1f5f9;color:#0f172a;padding:16px}
-.box{max-width:860px;margin:20px auto;background:#fff;border-radius:18px;padding:20px;border:2px solid #0f766e;box-shadow:0 8px 24px rgba(0,0,0,.08)}
-h1{margin:0 0 6px;color:#0f766e;font-size:20px}
-.meta{background:#ecfeff;padding:12px;border-radius:12px;margin:12px 0;font-size:14px;line-height:1.8}
-.btn{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:11px 16px;border-radius:10px;font-weight:bold;margin:4px 2px;border:0;cursor:pointer;font-size:13px}
-.btn.blue{background:#0ea5e9}
-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
-td,th{border:1px solid #cbd5e1;padding:8px;text-align:right}
-th{background:#0f172a;color:#fff}
+*{box-sizing:border-box;font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif}
+html,body{direction:rtl;text-align:right;margin:0;background:#f1f5f9;color:#0f172a;padding:16px;font-size:16px;line-height:1.7}
+.box{max-width:1100px;margin:20px auto;background:#ffffff;border-radius:14px;padding:22px;border:1px solid #cbd5e1;box-shadow:0 4px 16px rgba(15,23,42,.06)}
+h1,h2,h3{margin:0 0 10px;color:#1e3a8a;text-align:center}
+.meta{background:#f8fafc;border:1px solid #cbd5e1;padding:14px;border-radius:12px;margin:14px 0;font-size:15px;line-height:1.8}
+.btn{display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:10px;font-weight:700;margin:4px 4px;border:0;cursor:pointer;font-size:15px}
+.btn.blue{background:#2563eb}
+.btn.orange{background:#ea580c}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;direction:rtl}
+td,th{border:1px solid #cbd5e1;padding:9px 10px;text-align:right}
+th{background:#1e3a8a;color:#ffffff}
 .copyright-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;line-height:1.45;font-size:clamp(11px,2.9vw,13px);padding:6px 10px;white-space:normal;overflow:visible;margin-top:18px;background:#0f172a;color:#e2e8f0;border-radius:10px}
 </style>
 </head>
